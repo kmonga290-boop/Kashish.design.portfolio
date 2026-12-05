@@ -1,10 +1,9 @@
 const TOTAL_FRAMES = 142;
-const DESKTOP_FPS = 54;
+const PLAYBACK_FPS = 34;
 
-const DURATION_MASK_EXIT = 460;
-const DURATION_HAND_ENTER = 230;
-const DURATION_WEB_SHOOT = 360;
-const DURATION_WEB_PULL = 880;
+const DURATION_MASK_EXIT = 480;
+const DURATION_WEB_SHOOT = 340;
+const DURATION_WEB_PULL = 860;
 
 function getSourceSize(src) {
   if (!src) return { w: 0, h: 0 };
@@ -20,25 +19,6 @@ function isSourceReady(src) {
     return src.width > 0 && src.height > 0;
   }
   return Boolean(src.complete && src.naturalWidth > 0);
-}
-
-async function decodeToOptimalSource(img, targetMaxW) {
-  if (typeof createImageBitmap === 'function' && targetMaxW > 0 && img.naturalWidth > targetMaxW) {
-    try {
-      const targetH = Math.max(1, Math.round(img.naturalHeight * (targetMaxW / img.naturalWidth)));
-      return await createImageBitmap(img, {
-        resizeWidth: targetMaxW,
-        resizeHeight: targetH,
-        resizeQuality: 'medium'
-      });
-    } catch {
-      // Fallback below
-    }
-  }
-  if (typeof img.decode === 'function') {
-    await img.decode().catch(() => {});
-  }
-  return img;
 }
 
 function padFrame(num) {
@@ -415,17 +395,11 @@ export class SpiderIntroController {
     this.portfolioWrapper = portfolioWrapper;
     this.onMainReveal = onMainReveal;
 
-    this.isCompactDevice = window.innerWidth <= 1024 || window.matchMedia?.('(pointer: coarse)')?.matches;
-    this.frameIndices = [];
-    const stride = this.isCompactDevice ? 2 : 1;
-    for (let i = 1; i <= TOTAL_FRAMES; i += stride) {
-      this.frameIndices.push(i);
-    }
-    if (this.frameIndices[this.frameIndices.length - 1] !== TOTAL_FRAMES) {
-      this.frameIndices.push(TOTAL_FRAMES);
-    }
-    this.totalSeqFrames = this.frameIndices.length;
-    this.fps = this.isCompactDevice ? DESKTOP_FPS / 2 : DESKTOP_FPS;
+    this.isPortraitViewport = window.innerHeight > window.innerWidth;
+    this.useMobileFrames = this.isPortraitViewport;
+    this.frameIndices = Array.from({ length: TOTAL_FRAMES }, (_, i) => i + 1);
+    this.totalSeqFrames = TOTAL_FRAMES;
+    this.fps = PLAYBACK_FPS;
     this.frameDuration = 1000 / this.fps;
 
     this.frames = new Array(this.totalSeqFrames).fill(null);
@@ -449,6 +423,7 @@ export class SpiderIntroController {
     this.decodedFrames = 0;
     this.preloadStartMs = 0;
     this.handLoaded = false;
+    this.edgeOverlapPx = 88;
 
     this.phase = 'idle';
     this.frameIndex = 0;
@@ -468,7 +443,7 @@ export class SpiderIntroController {
 
   handleResize() {
     const isMobile = window.innerWidth <= 768;
-    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.35);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 1.5);
     const w = window.innerWidth;
     const h = window.innerHeight;
     const nextW = Math.max(1, Math.floor(w * dpr));
@@ -482,6 +457,7 @@ export class SpiderIntroController {
     }
     this.canvas.width = nextW;
     this.canvas.height = nextH;
+    this.edgeOverlapPx = Math.max(48, Math.round(88 * dpr));
     this.ctx.imageSmoothingEnabled = true;
     this.ctx.imageSmoothingQuality = 'high';
     this.buildBackdropCache();
@@ -497,21 +473,23 @@ export class SpiderIntroController {
     if (this.mainEdgeBridgeCache) return this.mainEdgeBridgeCache;
     const cw = this.canvas.width;
     const ch = this.canvas.height;
-    const bridgeW = Math.max(80, Math.round(cw * 0.24));
+    const overlap = this.edgeOverlapPx || 88;
+    const fadeW = Math.max(110, Math.round(cw * 0.28));
+    const bridgeW = fadeW + overlap;
 
     const bridge = document.createElement('canvas');
     bridge.width = bridgeW;
     bridge.height = ch;
     const bctx = bridge.getContext('2d');
 
-    // Sample the real left-edge column of Main Frame's transformCanvas (zero overlap onto Main Frame)
+    // Sample the real left-edge column of Main Frame's transformCanvas cleanly
     const tc = document.getElementById('transformCanvas');
     let sampledFromMain = false;
     if (tc && tc.width > 8 && tc.height > 8) {
       try {
         const tctx = tc.getContext('2d', { alpha: false });
         const probe = tctx.getImageData(4, Math.floor(tc.height / 2), 1, 1).data;
-        if (probe[0] > 18) {
+        if (probe[0] > 14) {
           bctx.drawImage(tc, 2, 0, 2, tc.height, 0, 0, bridgeW, ch);
           // Match .hero-scrim top & bottom shading on Main Frame's left edge pixel-for-pixel
           const vScrim = bctx.createLinearGradient(0, 0, 0, ch);
@@ -530,23 +508,34 @@ export class SpiderIntroController {
 
     if (!sampledFromMain) {
       const fallbackVert = bctx.createLinearGradient(0, 0, 0, ch);
-      fallbackVert.addColorStop(0, '#260101');
-      fallbackVert.addColorStop(0.28, '#2e0000');
-      fallbackVert.addColorStop(0.66, '#2e0000');
-      fallbackVert.addColorStop(1, '#1e0103');
+      fallbackVert.addColorStop(0, '#200103');
+      fallbackVert.addColorStop(0.35, '#2b0103');
+      fallbackVert.addColorStop(0.75, '#170205');
+      fallbackVert.addColorStop(1, '#0c0204');
       bctx.fillStyle = fallbackVert;
       bctx.fillRect(0, 0, bridgeW, ch);
     }
 
-    // Fade left side of bridge smoothly to 0 into introCanvas, reaching full match right at mainLeftEdgeX
+    // Fade left side cleanly into introCanvas backdrop, staying solid across mainLeftEdgeX + overlap zone
     bctx.globalCompositeOperation = 'destination-in';
-    const alphaRamp = bctx.createLinearGradient(0, 0, bridgeW, 0);
+    const alphaRamp = bctx.createLinearGradient(0, 0, fadeW, 0);
     alphaRamp.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    alphaRamp.addColorStop(0.45, 'rgba(0, 0, 0, 0.45)');
-    alphaRamp.addColorStop(0.82, 'rgba(0, 0, 0, 0.9)');
+    alphaRamp.addColorStop(0.45, 'rgba(0, 0, 0, 0.55)');
+    alphaRamp.addColorStop(0.85, 'rgba(0, 0, 0, 0.94)');
     alphaRamp.addColorStop(1, 'rgba(0, 0, 0, 1)');
     bctx.fillStyle = alphaRamp;
-    bctx.fillRect(0, 0, bridgeW, ch);
+    bctx.fillRect(0, 0, fadeW, ch);
+    bctx.globalCompositeOperation = 'source-over';
+    // Right overlap strip stays opaque beneath Main Frame's soft left-edge feather mask
+    if (!sampledFromMain) {
+      const extVert = bctx.createLinearGradient(0, 0, 0, ch);
+      extVert.addColorStop(0, '#200103');
+      extVert.addColorStop(0.35, '#2b0103');
+      extVert.addColorStop(0.75, '#170205');
+      extVert.addColorStop(1, '#0c0204');
+      bctx.fillStyle = extVert;
+      bctx.fillRect(fadeW - 1, 0, overlap + 1, ch);
+    }
 
     this.mainEdgeBridgeCache = bridge;
     return bridge;
@@ -600,86 +589,48 @@ export class SpiderIntroController {
 
   preloadAssets() {
     this.releasedMemory = false;
+    this.isPortraitViewport = window.innerHeight > window.innerWidth;
+    this.useMobileFrames = this.isPortraitViewport;
     this.phase = 'loading';
     this.loadedFrames = 0;
     this.decodedFrames = 0;
     this.decodedReady.fill(0);
     this.preloadStartMs = performance.now();
     let started = false;
-    let loadRaf = null;
 
-    const drawLoadingProgress = () => {
-      if (started || this.phase !== 'loading') return;
-      this.clearWithBackdrop(1);
-      const cw = this.canvas.width;
-      const ch = this.canvas.height;
-      const pct = Math.min(1, this.decodedFrames / this.totalSeqFrames);
-      const barW = Math.min(cw * 0.56, 340);
-      const barH = Math.max(3, Math.round(ch * 0.004));
-      const bx = (cw - barW) * 0.5;
-      const by = ch * 0.5;
-
-      this.ctx.save();
-      this.ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-      this.ctx.fillRect(bx, by, barW, barH);
-      this.ctx.fillStyle = '#ff1e38';
-      this.ctx.shadowColor = 'rgba(255, 30, 56, 0.8)';
-      this.ctx.shadowBlur = 12;
-      this.ctx.fillRect(bx, by, barW * pct, barH);
-
-      const fontSize = Math.max(11, Math.round(Math.min(cw, ch) * 0.018));
-      this.ctx.shadowBlur = 0;
-      this.ctx.font = `500 ${fontSize}px "JetBrains Mono", monospace`;
-      this.ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-      this.ctx.textAlign = 'center';
-      this.ctx.fillText(`LOADING SEQUENCE ${Math.round(pct * 100)}%`, cw * 0.5, by - fontSize * 1.1);
-      this.ctx.restore();
-    };
-
-    const scheduleLoadingPaint = () => {
-      if (started || this.phase !== 'loading' || loadRaf) return;
-      loadRaf = requestAnimationFrame(() => {
-        loadRaf = null;
-        drawLoadingProgress();
-      });
-    };
-
-    drawLoadingProgress();
+    // Solid black canvas immediately at startup (no loading text or bar)
+    this.ctx.fillStyle = '#000000';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
     const tryStart = () => {
       if (started || this.phase === 'done' || !this.handLoaded) return;
 
       const allReady = this.decodedFrames >= this.totalSeqFrames;
+      const minInitial = this.useMobileFrames ? 20 : 28;
       let bufferEnough = false;
-      const minFrames = Math.min(this.totalSeqFrames, Math.round(this.totalSeqFrames * 0.38));
-      const highWater = Math.min(this.totalSeqFrames, Math.round(this.totalSeqFrames * 0.75));
-      if (this.decodedFrames >= minFrames) {
-        const elapsedSec = Math.max(0.15, (performance.now() - this.preloadStartMs) / 1000);
+      if (this.decodedFrames >= minInitial) {
+        const elapsedSec = Math.max(0.12, (performance.now() - this.preloadStartMs) / 1000);
         const rate = this.decodedFrames / elapsedSec;
         const estRemainingDl = (this.totalSeqFrames - this.decodedFrames) / Math.max(1, rate);
         const totalPlaySec = this.totalSeqFrames / this.fps;
-        bufferEnough = estRemainingDl < totalPlaySec * 0.7 || this.decodedFrames >= highWater;
+        bufferEnough = estRemainingDl < totalPlaySec * 0.88 || this.decodedFrames >= 75;
       }
 
       if (allReady || bufferEnough) {
         started = true;
-        if (loadRaf) cancelAnimationFrame(loadRaf);
         this.playFromStart();
-      } else {
-        scheduleLoadingPaint();
       }
     };
 
-    // Failsafe so intro never stalls indefinitely on very slow connections
+    // Short failsafe so intro starts promptly without showing a loading state
     setTimeout(() => {
       if (!started && this.phase !== 'done') {
         started = true;
-        if (loadRaf) cancelAnimationFrame(loadRaf);
         this.playFromStart();
       }
-    }, 9000);
+    }, 2800);
 
-    // Load Hand PNG FIRST so it never waits behind 142 mask frames
+    // Load Hand PNG FIRST so it is always ready before mask finishes
     const handImg = new Image();
     handImg.decoding = 'async';
     handImg.onload = () => {
@@ -711,22 +662,14 @@ export class SpiderIntroController {
     };
     handImg.src = '/assets/images/spidey-hand.png';
 
-    // Load and off-thread decode mask frames (stride 2 on mobile/tablets)
-    const targetMaxW = this.isCompactDevice
-      ? Math.min(1280, Math.max(680, Math.round(this.canvas.width * 1.45)))
-      : 0;
+    // Load all 142 high-quality frames cleanly (9:16 mobile set for portrait screens, 16:9 for desktop)
+    const frameBase = this.useMobileFrames ? '/assets/mask_frames_mobile' : '/assets/mask_frames';
     let nextSlot = 0;
     let active = 0;
-    const maxConcurrent = this.isCompactDevice ? 8 : 14;
+    const maxConcurrent = 16;
 
-    const markDecoded = (slot, src) => {
-      if (this.phase === 'done') {
-        src?.close?.();
-        return;
-      }
-      if (src) {
-        this.frames[slot] = src;
-      }
+    const markDecoded = (slot) => {
+      if (this.phase === 'done') return;
       if (!this.decodedReady[slot]) {
         this.decodedReady[slot] = 1;
         this.decodedFrames++;
@@ -746,17 +689,19 @@ export class SpiderIntroController {
           this.loadedFrames++;
           active--;
           pumpFrames();
-          decodeToOptimalSource(img, targetMaxW)
-            .then((src) => markDecoded(slot, src))
-            .catch(() => markDecoded(slot, img));
+          if (typeof img.decode === 'function') {
+            img.decode().then(() => markDecoded(slot)).catch(() => markDecoded(slot));
+          } else {
+            markDecoded(slot);
+          }
         };
         img.onerror = () => {
           this.loadedFrames++;
           active--;
           pumpFrames();
-          markDecoded(slot, null);
+          markDecoded(slot);
         };
-        img.src = `/assets/mask_frames/frame_${padFrame(frameNum)}.jpg`;
+        img.src = `${frameBase}/frame_${padFrame(frameNum)}.jpg`;
         this.frames[slot] = img;
       }
     };
@@ -843,7 +788,9 @@ export class SpiderIntroController {
         }
       }
 
-      this.clearWithBackdrop(1);
+      // Pure black canvas under mask frames so zero box border is visible
+      this.ctx.fillStyle = '#000000';
+      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       this.drawMaskFrame(this.frameIndex, 0);
 
       if (this.frameIndex >= this.totalSeqFrames - 1) {
@@ -858,26 +805,20 @@ export class SpiderIntroController {
       const t = Math.min(1, (now - this.phaseStart) / DURATION_MASK_EXIT);
       const eased = easeInOutCubic(t);
       const cw = this.canvas.width;
+      const ch = this.canvas.height;
 
-      this.clearWithBackdrop(1);
-      this.drawMaskExitFeathered(-cw * 1.05 * eased, eased);
+      // Crossfade smoothly from black mask void to deep crimson backdrop while hand immediately slides in
+      this.ctx.fillStyle = '#000000';
+      this.ctx.fillRect(0, 0, cw, ch);
+      this.clearWithBackdrop(easeOutCubic(Math.min(1, t * 1.45)), false);
+      this.drawMaskExitFeathered(-cw * 0.82 * eased, eased);
 
-      if (t >= 1) {
-        this.phase = 'hand-enter';
-        this.phaseStart = now;
+      const handT = Math.max(0, Math.min(1, (t - 0.16) / 0.84));
+      if (handT > 0) {
+        const geom = this.getHandGeometry();
+        const slideX = -geom.drawW * 0.92 * (1 - easeOutCubic(handT));
+        this.drawHand(geom, slideX);
       }
-      this.rafId = requestAnimationFrame(this.tick);
-      return;
-    }
-
-    if (this.phase === 'hand-enter') {
-      const t = Math.min(1, (now - this.phaseStart) / DURATION_HAND_ENTER);
-      const eased = easeOutCubic(t);
-
-      this.clearWithBackdrop(1);
-      const geom = this.getHandGeometry();
-      const slideX = -geom.drawW * 0.92 * (1 - eased);
-      this.drawHand(geom, slideX);
 
       if (t >= 1) {
         this.phase = 'web-shoot';
@@ -912,6 +853,7 @@ export class SpiderIntroController {
       const pullEase = easeInOutCubic(t);
       const cw = this.canvas.width;
       const ch = this.canvas.height;
+      const overlap = this.edgeOverlapPx || 88;
 
       const mainShiftVw = 100 * (1 - pullEase);
       if (this.portfolioWrapper) {
@@ -927,21 +869,25 @@ export class SpiderIntroController {
       this.ctx.clearRect(0, 0, cw, ch);
       this.clearWithBackdrop(1, false);
 
-      if (mainLeftEdgeX > 2) {
-        this.ctx.save();
-        this.ctx.beginPath();
-        this.ctx.rect(0, 0, mainLeftEdgeX, ch);
-        this.ctx.clip();
-
-        // Blend introCanvas edge pixel-identically into Main Frame's left column without overlapping Main Frame
+      if (mainLeftEdgeX > -overlap) {
+        // Draw bridge underneath Main Frame's feathered left edge for zero vertical seam
         const bridge = this.ensureMainEdgeBridge();
         if (bridge) {
-          this.ctx.drawImage(bridge, mainLeftEdgeX - bridge.width, 0);
+          this.ctx.save();
+          this.ctx.beginPath();
+          this.ctx.rect(0, 0, Math.min(cw, mainLeftEdgeX + overlap), ch);
+          this.ctx.clip();
+          this.ctx.drawImage(bridge, mainLeftEdgeX + overlap - bridge.width, 0);
+          this.ctx.restore();
         }
 
+        // Clip hand & web just inside Main Frame's feathered entry edge so web anchors smoothly
+        this.ctx.save();
+        this.ctx.beginPath();
+        this.ctx.rect(0, 0, Math.min(cw, mainLeftEdgeX + 34), ch);
+        this.ctx.clip();
         this.drawHand(geom, handOffset);
-        this.drawPhotoWeb(geom, handOffset, mainLeftEdgeX);
-
+        this.drawPhotoWeb(geom, handOffset, mainLeftEdgeX + 34);
         this.ctx.restore();
       }
 
@@ -970,14 +916,13 @@ export class SpiderIntroController {
   }
 
   getMaskDrawRect(cw, ch, iw, ih) {
-    const isPortrait = cw < ch;
-    const coverScale = Math.max(cw / iw, ch / ih);
-    const scale = isPortrait ? Math.min(coverScale, (cw / iw) * 1.38) : coverScale;
+    // Both 9:16 mobile frames and 16:9 desktop frames match their viewport aspect smoothly with cover scaling
+    const scale = Math.max(cw / iw, ch / ih);
     const dw = iw * scale;
     const dh = ih * scale;
     const dx = (cw - dw) / 2;
-    const dy = isPortrait ? (ch - dh) * 0.48 : (ch - dh) / 2;
-    return { dx, dy, dw, dh, isPortrait };
+    const dy = (ch - dh) / 2;
+    return { dx, dy, dw, dh };
   }
 
   drawMaskFrame(index, offsetX = 0) {
@@ -995,24 +940,9 @@ export class SpiderIntroController {
     const cw = this.canvas.width;
     const ch = this.canvas.height;
     const { w: iw, h: ih } = getSourceSize(img);
-    const { dx, dy, dw, dh, isPortrait } = this.getMaskDrawRect(cw, ch, iw, ih);
+    const { dx, dy, dw, dh } = this.getMaskDrawRect(cw, ch, iw, ih);
 
     this.ctx.drawImage(img, dx + offsetX, dy, dw, dh);
-
-    if (isPortrait) {
-      const feather = Math.max(24, dh * 0.14);
-      const topGrad = this.ctx.createLinearGradient(0, dy, 0, dy + feather);
-      topGrad.addColorStop(0, '#160205');
-      topGrad.addColorStop(1, 'rgba(22, 2, 5, 0)');
-      this.ctx.fillStyle = topGrad;
-      this.ctx.fillRect(0, dy - 2, cw, feather + 2);
-
-      const botGrad = this.ctx.createLinearGradient(0, dy + dh - feather, 0, dy + dh);
-      botGrad.addColorStop(0, 'rgba(22, 2, 5, 0)');
-      botGrad.addColorStop(1, '#160205');
-      this.ctx.fillStyle = botGrad;
-      this.ctx.fillRect(0, dy + dh - feather, cw, feather + 2);
-    }
   }
 
   drawMaskExitFeathered(offsetX, progress) {

@@ -185,6 +185,7 @@ function serveFile(req, res, filePath) {
 
   const cacheableFrame =
     req.url.startsWith('/assets/mask_frames/') ||
+    req.url.startsWith('/assets/mask_frames_mobile/') ||
     req.url.startsWith('/assets/main_frames/') ||
     req.url.startsWith('/assets/video_frames/') ||
     req.url.startsWith('/assets/hello_frames/');

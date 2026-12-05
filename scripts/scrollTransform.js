@@ -104,7 +104,7 @@ export class ScrollTransformController {
 
   loadSingleFrame(idx, isInitial = false, onDone = null) {
     const targetMaxW = this.isCompactDevice
-      ? Math.min(1280, Math.max(720, Math.round(this.canvas.width * 1.4)))
+      ? Math.min(1440, Math.max(1080, Math.round(this.canvas.width * 1.65)))
       : 0;
     const img = new Image();
     img.decoding = 'async';
@@ -138,12 +138,9 @@ export class ScrollTransformController {
     if (this.restStarted) return;
     this.restStarted = true;
 
-    const order = buildProgressiveOrder(TOTAL_FRAMES).filter((i) => {
-      if (i === 0) return false;
-      return !this.isCompactDevice || i % 2 === 0 || i === TOTAL_FRAMES - 1;
-    });
+    const order = buildProgressiveOrder(TOTAL_FRAMES).filter((i) => i !== 0);
     let cursor = 0;
-    const maxConcurrent = 4;
+    const maxConcurrent = 10;
     let active = 0;
 
     const pump = () => {
@@ -181,7 +178,7 @@ export class ScrollTransformController {
   handleResize() {
     const parent = this.canvas?.parentElement;
     if (!parent) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = parent.getBoundingClientRect();
     const nextW = Math.max(1, Math.floor(rect.width * dpr));
     const nextH = Math.max(1, Math.floor(rect.height * dpr));
@@ -230,8 +227,9 @@ export class ScrollTransformController {
 
     const diff = this.targetProgress - this.smoothProgress;
     if (Math.abs(diff) > 0.00025) {
-      const alpha = 1 - Math.exp(-dt * 9.5);
-      this.smoothProgress += diff * alpha;
+      const rate = this.isCompactDevice ? 24 : 12;
+      const alpha = 1 - Math.exp(-dt * rate);
+      this.smoothProgress += Math.abs(diff) < 0.003 ? diff : diff * alpha;
       this.renderAtProgress(this.smoothProgress, false);
     }
 
@@ -266,7 +264,7 @@ export class ScrollTransformController {
     const isPortrait = cw < ch;
 
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = this.isCompactDevice ? 'medium' : 'high';
+    ctx.imageSmoothingQuality = 'high';
 
     if (isPortrait) {
       const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
