@@ -1,11 +1,45 @@
 const TOTAL_FRAMES = 142;
-const FPS = 54;
-const FRAME_DURATION = 1000 / FPS;
+const DESKTOP_FPS = 54;
 
 const DURATION_MASK_EXIT = 460;
 const DURATION_HAND_ENTER = 230;
 const DURATION_WEB_SHOOT = 360;
 const DURATION_WEB_PULL = 880;
+
+function getSourceSize(src) {
+  if (!src) return { w: 0, h: 0 };
+  return {
+    w: src.naturalWidth || src.width || 0,
+    h: src.naturalHeight || src.height || 0
+  };
+}
+
+function isSourceReady(src) {
+  if (!src) return false;
+  if (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap) {
+    return src.width > 0 && src.height > 0;
+  }
+  return Boolean(src.complete && src.naturalWidth > 0);
+}
+
+async function decodeToOptimalSource(img, targetMaxW) {
+  if (typeof createImageBitmap === 'function' && targetMaxW > 0 && img.naturalWidth > targetMaxW) {
+    try {
+      const targetH = Math.max(1, Math.round(img.naturalHeight * (targetMaxW / img.naturalWidth)));
+      return await createImageBitmap(img, {
+        resizeWidth: targetMaxW,
+        resizeHeight: targetH,
+        resizeQuality: 'medium'
+      });
+    } catch {
+      // Fallback below
+    }
+  }
+  if (typeof img.decode === 'function') {
+    await img.decode().catch(() => {});
+  }
+  return img;
+}
 
 function padFrame(num) {
   return String(num).padStart(4, '0');
@@ -381,8 +415,21 @@ export class SpiderIntroController {
     this.portfolioWrapper = portfolioWrapper;
     this.onMainReveal = onMainReveal;
 
-    this.frames = new Array(TOTAL_FRAMES);
-    this.decodedReady = new Uint8Array(TOTAL_FRAMES);
+    this.isCompactDevice = window.innerWidth <= 1024 || window.matchMedia?.('(pointer: coarse)')?.matches;
+    this.frameIndices = [];
+    const stride = this.isCompactDevice ? 2 : 1;
+    for (let i = 1; i <= TOTAL_FRAMES; i += stride) {
+      this.frameIndices.push(i);
+    }
+    if (this.frameIndices[this.frameIndices.length - 1] !== TOTAL_FRAMES) {
+      this.frameIndices.push(TOTAL_FRAMES);
+    }
+    this.totalSeqFrames = this.frameIndices.length;
+    this.fps = this.isCompactDevice ? DESKTOP_FPS / 2 : DESKTOP_FPS;
+    this.frameDuration = 1000 / this.fps;
+
+    this.frames = new Array(this.totalSeqFrames).fill(null);
+    this.decodedReady = new Uint8Array(this.totalSeqFrames);
     this.handCutout = null;
     this.palmRope = null;
     this.webTile = null;
@@ -420,7 +467,8 @@ export class SpiderIntroController {
   }
 
   handleResize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
+    const isMobile = window.innerWidth <= 768;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.35);
     const w = window.innerWidth;
     const h = window.innerHeight;
     const nextW = Math.max(1, Math.floor(w * dpr));
@@ -565,7 +613,7 @@ export class SpiderIntroController {
       this.clearWithBackdrop(1);
       const cw = this.canvas.width;
       const ch = this.canvas.height;
-      const pct = Math.min(1, this.decodedFrames / TOTAL_FRAMES);
+      const pct = Math.min(1, this.decodedFrames / this.totalSeqFrames);
       const barW = Math.min(cw * 0.56, 340);
       const barH = Math.max(3, Math.round(ch * 0.004));
       const bx = (cw - barW) * 0.5;
@@ -601,14 +649,16 @@ export class SpiderIntroController {
     const tryStart = () => {
       if (started || this.phase === 'done' || !this.handLoaded) return;
 
-      const allReady = this.decodedFrames >= TOTAL_FRAMES;
+      const allReady = this.decodedFrames >= this.totalSeqFrames;
       let bufferEnough = false;
-      if (this.decodedFrames >= 48) {
+      const minFrames = Math.min(this.totalSeqFrames, Math.round(this.totalSeqFrames * 0.38));
+      const highWater = Math.min(this.totalSeqFrames, Math.round(this.totalSeqFrames * 0.75));
+      if (this.decodedFrames >= minFrames) {
         const elapsedSec = Math.max(0.15, (performance.now() - this.preloadStartMs) / 1000);
         const rate = this.decodedFrames / elapsedSec;
-        const estRemainingDl = (TOTAL_FRAMES - this.decodedFrames) / Math.max(1, rate);
-        const totalPlaySec = TOTAL_FRAMES / FPS;
-        bufferEnough = estRemainingDl < totalPlaySec * 0.72 || this.decodedFrames >= 104;
+        const estRemainingDl = (this.totalSeqFrames - this.decodedFrames) / Math.max(1, rate);
+        const totalPlaySec = this.totalSeqFrames / this.fps;
+        bufferEnough = estRemainingDl < totalPlaySec * 0.7 || this.decodedFrames >= highWater;
       }
 
       if (allReady || bufferEnough) {
@@ -661,14 +711,24 @@ export class SpiderIntroController {
     };
     handImg.src = '/assets/images/spidey-hand.png';
 
-    // Load and off-thread decode 142 mask frames over HTTP/2 with controlled concurrency
-    let nextFrame = 1;
+    // Load and off-thread decode mask frames (stride 2 on mobile/tablets)
+    const targetMaxW = this.isCompactDevice
+      ? Math.min(1280, Math.max(680, Math.round(this.canvas.width * 1.45)))
+      : 0;
+    let nextSlot = 0;
     let active = 0;
-    const maxConcurrent = 14;
+    const maxConcurrent = this.isCompactDevice ? 8 : 14;
 
-    const markDecoded = (idx) => {
-      if (!this.decodedReady[idx - 1]) {
-        this.decodedReady[idx - 1] = 1;
+    const markDecoded = (slot, src) => {
+      if (this.phase === 'done') {
+        src?.close?.();
+        return;
+      }
+      if (src) {
+        this.frames[slot] = src;
+      }
+      if (!this.decodedReady[slot]) {
+        this.decodedReady[slot] = 1;
         this.decodedFrames++;
       }
       tryStart();
@@ -676,8 +736,9 @@ export class SpiderIntroController {
 
     const pumpFrames = () => {
       if (this.phase === 'done') return;
-      while (active < maxConcurrent && nextFrame <= TOTAL_FRAMES) {
-        const idx = nextFrame++;
+      while (active < maxConcurrent && nextSlot < this.totalSeqFrames) {
+        const slot = nextSlot++;
+        const frameNum = this.frameIndices[slot];
         active++;
         const img = new Image();
         img.decoding = 'async';
@@ -685,20 +746,18 @@ export class SpiderIntroController {
           this.loadedFrames++;
           active--;
           pumpFrames();
-          if (typeof img.decode === 'function') {
-            img.decode().then(() => markDecoded(idx)).catch(() => markDecoded(idx));
-          } else {
-            markDecoded(idx);
-          }
+          decodeToOptimalSource(img, targetMaxW)
+            .then((src) => markDecoded(slot, src))
+            .catch(() => markDecoded(slot, img));
         };
         img.onerror = () => {
           this.loadedFrames++;
           active--;
           pumpFrames();
-          markDecoded(idx);
+          markDecoded(slot, null);
         };
-        img.src = `/assets/mask_frames/frame_${padFrame(idx)}.jpg`;
-        this.frames[idx - 1] = img;
+        img.src = `/assets/mask_frames/frame_${padFrame(frameNum)}.jpg`;
+        this.frames[slot] = img;
       }
     };
 
@@ -751,8 +810,13 @@ export class SpiderIntroController {
       this.introStage.classList.add('is-finished');
     }
 
-    // Reclaim intro canvas & image caches cleanly
+    // Reclaim intro canvas, ImageBitmap & image caches cleanly
     this.releasedMemory = true;
+    for (const src of this.frames) {
+      if (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap) {
+        src.close();
+      }
+    }
     this.frames.fill(null);
     this.handCutout = null;
     this.palmRope = null;
@@ -770,11 +834,11 @@ export class SpiderIntroController {
   tick(now) {
     if (this.phase === 'mask') {
       const elapsed = now - this.lastFrameTick;
-      if (elapsed >= FRAME_DURATION) {
-        const step = Math.max(1, Math.floor(elapsed / FRAME_DURATION));
-        this.lastFrameTick = now - (elapsed % FRAME_DURATION);
-        const nextIdx = Math.min(TOTAL_FRAMES - 1, this.frameIndex + step);
-        if (this.frames[nextIdx]?.complete) {
+      if (elapsed >= this.frameDuration) {
+        const step = Math.max(1, Math.floor(elapsed / this.frameDuration));
+        this.lastFrameTick = now - (elapsed % this.frameDuration);
+        const nextIdx = Math.min(this.totalSeqFrames - 1, this.frameIndex + step);
+        if (isSourceReady(this.frames[nextIdx])) {
           this.frameIndex = nextIdx;
         }
       }
@@ -782,7 +846,7 @@ export class SpiderIntroController {
       this.clearWithBackdrop(1);
       this.drawMaskFrame(this.frameIndex, 0);
 
-      if (this.frameIndex >= TOTAL_FRAMES - 1) {
+      if (this.frameIndex >= this.totalSeqFrames - 1) {
         this.phase = 'mask-exit';
         this.phaseStart = now;
       }
@@ -905,54 +969,69 @@ export class SpiderIntroController {
     this.ctx.restore();
   }
 
+  getMaskDrawRect(cw, ch, iw, ih) {
+    const isPortrait = cw < ch;
+    const coverScale = Math.max(cw / iw, ch / ih);
+    const scale = isPortrait ? Math.min(coverScale, (cw / iw) * 1.38) : coverScale;
+    const dw = iw * scale;
+    const dh = ih * scale;
+    const dx = (cw - dw) / 2;
+    const dy = isPortrait ? (ch - dh) * 0.48 : (ch - dh) / 2;
+    return { dx, dy, dw, dh, isPortrait };
+  }
+
   drawMaskFrame(index, offsetX = 0) {
     let img = this.frames[index];
-    if (!img || !img.complete || !img.naturalWidth) {
+    if (!isSourceReady(img)) {
       for (let i = index - 1; i >= 0; i--) {
-        if (this.frames[i]?.complete && this.frames[i]?.naturalWidth) {
+        if (isSourceReady(this.frames[i])) {
           img = this.frames[i];
           break;
         }
       }
-      if (!img || !img.complete || !img.naturalWidth) return;
+      if (!isSourceReady(img)) return;
     }
 
     const cw = this.canvas.width;
     const ch = this.canvas.height;
-    const iw = img.naturalWidth;
-    const ih = img.naturalHeight;
+    const { w: iw, h: ih } = getSourceSize(img);
+    const { dx, dy, dw, dh, isPortrait } = this.getMaskDrawRect(cw, ch, iw, ih);
 
-    const scale = Math.max(cw / iw, ch / ih);
-    const dw = iw * scale;
-    const dh = ih * scale;
-    const dx = (cw - dw) / 2 + offsetX;
-    const dy = (ch - dh) / 2;
+    this.ctx.drawImage(img, dx + offsetX, dy, dw, dh);
 
-    this.ctx.drawImage(img, dx, dy, dw, dh);
+    if (isPortrait) {
+      const feather = Math.max(24, dh * 0.14);
+      const topGrad = this.ctx.createLinearGradient(0, dy, 0, dy + feather);
+      topGrad.addColorStop(0, '#160205');
+      topGrad.addColorStop(1, 'rgba(22, 2, 5, 0)');
+      this.ctx.fillStyle = topGrad;
+      this.ctx.fillRect(0, dy - 2, cw, feather + 2);
+
+      const botGrad = this.ctx.createLinearGradient(0, dy + dh - feather, 0, dy + dh);
+      botGrad.addColorStop(0, 'rgba(22, 2, 5, 0)');
+      botGrad.addColorStop(1, '#160205');
+      this.ctx.fillStyle = botGrad;
+      this.ctx.fillRect(0, dy + dh - feather, cw, feather + 2);
+    }
   }
 
   drawMaskExitFeathered(offsetX, progress) {
     if (!this.featheredMaskCache) {
-      let img = this.frames[TOTAL_FRAMES - 1];
-      if (!img || !img.complete || !img.naturalWidth) {
-        for (let i = TOTAL_FRAMES - 2; i >= 0; i--) {
-          if (this.frames[i]?.complete && this.frames[i]?.naturalWidth) {
+      let img = this.frames[this.totalSeqFrames - 1];
+      if (!isSourceReady(img)) {
+        for (let i = this.totalSeqFrames - 2; i >= 0; i--) {
+          if (isSourceReady(this.frames[i])) {
             img = this.frames[i];
             break;
           }
         }
       }
-      if (!img || !img.complete || !img.naturalWidth) return;
+      if (!isSourceReady(img)) return;
 
       const cw = this.canvas.width;
       const ch = this.canvas.height;
-      const iw = img.naturalWidth;
-      const ih = img.naturalHeight;
-      const scale = Math.max(cw / iw, ch / ih);
-      const dw = iw * scale;
-      const dh = ih * scale;
-      const dx = (cw - dw) / 2;
-      const dy = (ch - dh) / 2;
+      const { w: iw, h: ih } = getSourceSize(img);
+      const { dx, dy, dw, dh } = this.getMaskDrawRect(cw, ch, iw, ih);
 
       const maskCanvas = document.createElement('canvas');
       maskCanvas.width = cw;

@@ -29,11 +29,47 @@ function buildProgressiveOrder(count) {
   return order;
 }
 
+function getSourceSize(src) {
+  if (!src) return { w: 0, h: 0 };
+  return {
+    w: src.naturalWidth || src.width || 0,
+    h: src.naturalHeight || src.height || 0
+  };
+}
+
+function isSourceReady(src) {
+  if (!src) return false;
+  if (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap) {
+    return src.width > 0 && src.height > 0;
+  }
+  return Boolean(src.complete && src.naturalWidth > 0);
+}
+
+async function decodeScrollBitmap(img, targetMaxW) {
+  if (typeof createImageBitmap === 'function' && targetMaxW > 0 && img.naturalWidth > targetMaxW) {
+    try {
+      const targetH = Math.max(1, Math.round(img.naturalHeight * (targetMaxW / img.naturalWidth)));
+      return await createImageBitmap(img, {
+        resizeWidth: targetMaxW,
+        resizeHeight: targetH,
+        resizeQuality: 'medium'
+      });
+    } catch {
+      // Fallback below
+    }
+  }
+  if (typeof img.decode === 'function') {
+    await img.decode().catch(() => {});
+  }
+  return img;
+}
+
 export class ScrollTransformController {
   constructor({ section, canvas }) {
     this.section = section;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
+    this.isCompactDevice = window.innerWidth <= 1024 || window.matchMedia?.('(pointer: coarse)')?.matches;
 
     this.frames = new Array(TOTAL_FRAMES).fill(null);
     this.loaded = new Uint8Array(TOTAL_FRAMES);
@@ -67,16 +103,30 @@ export class ScrollTransformController {
   }
 
   loadSingleFrame(idx, isInitial = false, onDone = null) {
+    const targetMaxW = this.isCompactDevice
+      ? Math.min(1280, Math.max(720, Math.round(this.canvas.width * 1.4)))
+      : 0;
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
-      this.frames[idx] = img;
-      this.loaded[idx] = 1;
-      if (isInitial || Math.abs(idx - this.lastDesiredIdx) <= 4) {
-        this.warmDecode(idx);
-        this.renderAtProgress(this.smoothProgress, true);
-      }
-      if (onDone) onDone();
+      decodeScrollBitmap(img, targetMaxW)
+        .then((src) => {
+          this.frames[idx] = src;
+          this.loaded[idx] = 1;
+          this.decodedSet.add(idx);
+          if (isInitial || Math.abs(idx - this.lastDesiredIdx) <= 4) {
+            this.renderAtProgress(this.smoothProgress, true);
+          }
+          if (onDone) onDone();
+        })
+        .catch(() => {
+          this.frames[idx] = img;
+          this.loaded[idx] = 1;
+          if (isInitial || Math.abs(idx - this.lastDesiredIdx) <= 4) {
+            this.renderAtProgress(this.smoothProgress, true);
+          }
+          if (onDone) onDone();
+        });
     };
     img.onerror = () => {
       if (onDone) onDone();
@@ -88,7 +138,10 @@ export class ScrollTransformController {
     if (this.restStarted) return;
     this.restStarted = true;
 
-    const order = buildProgressiveOrder(TOTAL_FRAMES).filter((i) => i !== 0);
+    const order = buildProgressiveOrder(TOTAL_FRAMES).filter((i) => {
+      if (i === 0) return false;
+      return !this.isCompactDevice || i % 2 === 0 || i === TOTAL_FRAMES - 1;
+    });
     let cursor = 0;
     const maxConcurrent = 4;
     let active = 0;
@@ -198,20 +251,57 @@ export class ScrollTransformController {
     if (bestIdx === -1) return;
 
     const source = this.frames[bestIdx];
-    if (!source || !source.complete || !source.naturalWidth) return;
+    if (!isSourceReady(source)) return;
 
     if (!force && source === this.lastDrawnSource) return;
     this.lastDrawnSource = source;
-    this.drawFullFrameCover(source, source.naturalWidth, source.naturalHeight);
+    const { w: sw, h: sh } = getSourceSize(source);
+    this.drawFullFrameCover(source, sw, sh);
   }
 
   drawFullFrameCover(source, sw, sh) {
     const cw = this.canvas.width;
     const ch = this.canvas.height;
     const ctx = this.ctx;
+    const isPortrait = cw < ch;
 
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = this.isCompactDevice ? 'medium' : 'high';
+
+    if (isPortrait) {
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
+      bgGrad.addColorStop(0, '#200103');
+      bgGrad.addColorStop(0.35, '#2b0103');
+      bgGrad.addColorStop(0.75, '#170205');
+      bgGrad.addColorStop(1, '#0c0204');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, cw, ch);
+
+      const coverScale = Math.max(cw / sw, ch / sh);
+      const scale = Math.min(coverScale, (cw / sw) * 1.56);
+      const dw = sw * scale;
+      const dh = sh * scale;
+      const dx = (cw - dw) * 0.5;
+      const dy = Math.round(ch * 0.23);
+
+      ctx.drawImage(source, dx, dy, dw, dh);
+
+      const topFeather = Math.max(26, dh * 0.16);
+      const topGrad = ctx.createLinearGradient(0, dy, 0, dy + topFeather);
+      topGrad.addColorStop(0, '#240103');
+      topGrad.addColorStop(1, 'rgba(36, 1, 3, 0)');
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, dy - 2, cw, topFeather + 2);
+
+      const botFeather = Math.max(32, dh * 0.2);
+      const botGrad = ctx.createLinearGradient(0, dy + dh - botFeather, 0, dy + dh);
+      botGrad.addColorStop(0, 'rgba(20, 2, 5, 0)');
+      botGrad.addColorStop(1, '#140205');
+      ctx.fillStyle = botGrad;
+      ctx.fillRect(0, dy + dh - botFeather, cw, botFeather + 2);
+      return;
+    }
+
     ctx.fillStyle = '#0d0305';
     ctx.fillRect(0, 0, cw, ch);
 
