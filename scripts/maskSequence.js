@@ -1,7 +1,8 @@
 const TOTAL_FRAMES = 142;
 const PLAYBACK_FPS = 34;
 
-const DURATION_MASK_EXIT = 480;
+const DURATION_MASK_EXIT = 340;
+const DURATION_HAND_ENTER = 200;
 const DURATION_WEB_SHOOT = 340;
 const DURATION_WEB_PULL = 860;
 
@@ -81,7 +82,7 @@ function prepareHandAndWebAssets(img) {
       const b = data[p + 2];
       const maxC = Math.max(r, g, b);
       const minC = Math.min(r, g, b);
-      return minC > 240 && maxC - minC < 14;
+      return minC > 232 && maxC - minC < 18;
     };
 
     const enqueue = (x, y) => {
@@ -126,8 +127,28 @@ function prepareHandAndWebAssets(img) {
           (x + 1 < handLimitX && bgMask[idx + 1]) ||
           (y > 0 && bgMask[idx - w]) ||
           (y + 1 < h && bgMask[idx + w]);
-        if (touchesBg && Math.min(data[p], data[p + 1], data[p + 2]) > 185) {
-          data[p + 3] = Math.round(data[p + 3] * 0.28);
+        if (touchesBg && Math.min(data[p], data[p + 1], data[p + 2]) > 170) {
+          data[p + 3] = Math.round(data[p + 3] * 0.16);
+        }
+      }
+    }
+
+    // Clear tiny trapped bright paper-white pockets inside curled finger crevices outside the horizontal web band
+    const midWebTop = Math.floor(h * 0.44);
+    const midWebBot = Math.floor(h * 0.54);
+    for (let y = Math.floor(h * 0.25); y < Math.floor(h * 0.75); y++) {
+      if (y >= midWebTop && y <= midWebBot) continue;
+      for (let x = Math.floor(w * 0.2); x < handLimitX; x++) {
+        const idx = y * w + x;
+        const p = idx * 4;
+        if (data[p + 3] === 0) continue;
+        const r = data[p];
+        const g = data[p + 1];
+        const b = data[p + 2];
+        const minC = Math.min(r, g, b);
+        const maxC = Math.max(r, g, b);
+        if (minC > 218 && maxC - minC < 20) {
+          data[p + 3] = 0;
         }
       }
     }
@@ -473,25 +494,23 @@ export class SpiderIntroController {
     if (this.mainEdgeBridgeCache) return this.mainEdgeBridgeCache;
     const cw = this.canvas.width;
     const ch = this.canvas.height;
-    const overlap = this.edgeOverlapPx || 88;
-    const fadeW = Math.max(110, Math.round(cw * 0.28));
-    const bridgeW = fadeW + overlap;
+    const bridgeW = Math.max(110, Math.round(cw * 0.26));
 
     const bridge = document.createElement('canvas');
     bridge.width = bridgeW;
     bridge.height = ch;
     const bctx = bridge.getContext('2d');
 
-    // Sample the real left-edge column of Main Frame's transformCanvas cleanly
+    // Sample the clean sky/backdrop column of Main Frame's transformCanvas (avoiding portrait sleeve midY)
     const tc = document.getElementById('transformCanvas');
     let sampledFromMain = false;
     if (tc && tc.width > 8 && tc.height > 8) {
       try {
         const tctx = tc.getContext('2d', { alpha: false });
-        const probe = tctx.getImageData(4, Math.floor(tc.height / 2), 1, 1).data;
+        const probeY = cw < ch ? Math.floor(tc.height * 0.14) : Math.floor(tc.height * 0.5);
+        const probe = tctx.getImageData(2, probeY, 1, 1).data;
         if (probe[0] > 14) {
-          bctx.drawImage(tc, 2, 0, 2, tc.height, 0, 0, bridgeW, ch);
-          // Match .hero-scrim top & bottom shading on Main Frame's left edge pixel-for-pixel
+          bctx.drawImage(tc, 1, 0, 2, tc.height, 0, 0, bridgeW, ch);
           const vScrim = bctx.createLinearGradient(0, 0, 0, ch);
           vScrim.addColorStop(0, 'rgba(14, 3, 5, 0.28)');
           vScrim.addColorStop(0.26, 'rgba(14, 3, 5, 0)');
@@ -516,26 +535,15 @@ export class SpiderIntroController {
       bctx.fillRect(0, 0, bridgeW, ch);
     }
 
-    // Fade left side cleanly into introCanvas backdrop, staying solid across mainLeftEdgeX + overlap zone
+    // Blend cleanly up to Main Frame's left edge (zero overlap onto Main Frame)
     bctx.globalCompositeOperation = 'destination-in';
-    const alphaRamp = bctx.createLinearGradient(0, 0, fadeW, 0);
+    const alphaRamp = bctx.createLinearGradient(0, 0, bridgeW, 0);
     alphaRamp.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    alphaRamp.addColorStop(0.45, 'rgba(0, 0, 0, 0.55)');
-    alphaRamp.addColorStop(0.85, 'rgba(0, 0, 0, 0.94)');
+    alphaRamp.addColorStop(0.45, 'rgba(0, 0, 0, 0.45)');
+    alphaRamp.addColorStop(0.82, 'rgba(0, 0, 0, 0.9)');
     alphaRamp.addColorStop(1, 'rgba(0, 0, 0, 1)');
     bctx.fillStyle = alphaRamp;
-    bctx.fillRect(0, 0, fadeW, ch);
-    bctx.globalCompositeOperation = 'source-over';
-    // Right overlap strip stays opaque beneath Main Frame's soft left-edge feather mask
-    if (!sampledFromMain) {
-      const extVert = bctx.createLinearGradient(0, 0, 0, ch);
-      extVert.addColorStop(0, '#200103');
-      extVert.addColorStop(0.35, '#2b0103');
-      extVert.addColorStop(0.75, '#170205');
-      extVert.addColorStop(1, '#0c0204');
-      bctx.fillStyle = extVert;
-      bctx.fillRect(fadeW - 1, 0, overlap + 1, ch);
-    }
+    bctx.fillRect(0, 0, bridgeW, ch);
 
     this.mainEdgeBridgeCache = bridge;
     return bridge;
@@ -807,18 +815,28 @@ export class SpiderIntroController {
       const cw = this.canvas.width;
       const ch = this.canvas.height;
 
-      // Crossfade smoothly from black mask void to deep crimson backdrop while hand immediately slides in
+      // Crossfade black void to crimson backdrop while mask exits cleanly left (zero overlap with hand)
       this.ctx.fillStyle = '#000000';
       this.ctx.fillRect(0, 0, cw, ch);
-      this.clearWithBackdrop(easeOutCubic(Math.min(1, t * 1.45)), false);
-      this.drawMaskExitFeathered(-cw * 0.82 * eased, eased);
+      this.clearWithBackdrop(easeOutCubic(Math.min(1, t * 1.35)), false);
+      this.drawMaskExitFeathered(-cw * 1.12 * eased, eased);
 
-      const handT = Math.max(0, Math.min(1, (t - 0.16) / 0.84));
-      if (handT > 0) {
-        const geom = this.getHandGeometry();
-        const slideX = -geom.drawW * 0.92 * (1 - easeOutCubic(handT));
-        this.drawHand(geom, slideX);
+      if (t >= 1) {
+        this.phase = 'hand-enter';
+        this.phaseStart = now;
       }
+      this.rafId = requestAnimationFrame(this.tick);
+      return;
+    }
+
+    if (this.phase === 'hand-enter') {
+      const t = Math.min(1, (now - this.phaseStart) / DURATION_HAND_ENTER);
+      const eased = easeOutCubic(t);
+
+      this.clearWithBackdrop(1);
+      const geom = this.getHandGeometry();
+      const slideX = -geom.drawW * 0.88 * (1 - eased);
+      this.drawHand(geom, slideX);
 
       if (t >= 1) {
         this.phase = 'web-shoot';
@@ -853,7 +871,6 @@ export class SpiderIntroController {
       const pullEase = easeInOutCubic(t);
       const cw = this.canvas.width;
       const ch = this.canvas.height;
-      const overlap = this.edgeOverlapPx || 88;
 
       const mainShiftVw = 100 * (1 - pullEase);
       if (this.portfolioWrapper) {
@@ -869,25 +886,21 @@ export class SpiderIntroController {
       this.ctx.clearRect(0, 0, cw, ch);
       this.clearWithBackdrop(1, false);
 
-      if (mainLeftEdgeX > -overlap) {
-        // Draw bridge underneath Main Frame's feathered left edge for zero vertical seam
-        const bridge = this.ensureMainEdgeBridge();
-        if (bridge) {
-          this.ctx.save();
-          this.ctx.beginPath();
-          this.ctx.rect(0, 0, Math.min(cw, mainLeftEdgeX + overlap), ch);
-          this.ctx.clip();
-          this.ctx.drawImage(bridge, mainLeftEdgeX + overlap - bridge.width, 0);
-          this.ctx.restore();
-        }
-
-        // Clip hand & web just inside Main Frame's feathered entry edge so web anchors smoothly
+      if (mainLeftEdgeX > 2) {
         this.ctx.save();
         this.ctx.beginPath();
-        this.ctx.rect(0, 0, Math.min(cw, mainLeftEdgeX + 34), ch);
+        this.ctx.rect(0, 0, mainLeftEdgeX, ch);
         this.ctx.clip();
+
+        // Seamlessly match introCanvas left boundary to Main Frame without overlapping Main Frame
+        const bridge = this.ensureMainEdgeBridge();
+        if (bridge) {
+          this.ctx.drawImage(bridge, mainLeftEdgeX - bridge.width, 0);
+        }
+
         this.drawHand(geom, handOffset);
-        this.drawPhotoWeb(geom, handOffset, mainLeftEdgeX + 34);
+        this.drawPhotoWeb(geom, handOffset, mainLeftEdgeX);
+
         this.ctx.restore();
       }
 

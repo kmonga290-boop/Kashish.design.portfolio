@@ -132,6 +132,11 @@ function initInteractiveSpiderBgCanvas() {
   }, { passive: true });
 
   const tick = () => {
+    // Pause background ember painting on mobile while Hero covers full viewport so scroll frames stay locked at 60 FPS
+    if (window.innerWidth <= 1024 && window.scrollY < window.innerHeight * 0.38) {
+      requestAnimationFrame(tick);
+      return;
+    }
     ctx.clearRect(0, 0, w, h);
 
     scrollVel *= 0.9;

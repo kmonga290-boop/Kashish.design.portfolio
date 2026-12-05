@@ -1,4 +1,5 @@
-const TOTAL_FRAMES = 121;
+const DESKTOP_FRAMES = 121;
+const MOBILE_FRAMES = 61;
 
 function padFrame(num) {
   return String(num).padStart(4, '0');
@@ -45,36 +46,24 @@ function isSourceReady(src) {
   return Boolean(src.complete && src.naturalWidth > 0);
 }
 
-async function decodeScrollBitmap(img, targetMaxW) {
-  if (typeof createImageBitmap === 'function' && targetMaxW > 0 && img.naturalWidth > targetMaxW) {
-    try {
-      const targetH = Math.max(1, Math.round(img.naturalHeight * (targetMaxW / img.naturalWidth)));
-      return await createImageBitmap(img, {
-        resizeWidth: targetMaxW,
-        resizeHeight: targetH,
-        resizeQuality: 'medium'
-      });
-    } catch {
-      // Fallback below
-    }
-  }
-  if (typeof img.decode === 'function') {
-    await img.decode().catch(() => {});
-  }
-  return img;
-}
-
 export class ScrollTransformController {
   constructor({ section, canvas }) {
     this.section = section;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
-    this.isCompactDevice = window.innerWidth <= 1024 || window.matchMedia?.('(pointer: coarse)')?.matches;
+    this.useMobileFrames = window.innerWidth <= 768 || window.innerHeight > window.innerWidth;
+    this.totalFrames = this.useMobileFrames ? MOBILE_FRAMES : DESKTOP_FRAMES;
+    this.frameBase = this.useMobileFrames ? '/assets/video_frames_mobile' : '/assets/video_frames';
 
-    this.frames = new Array(TOTAL_FRAMES).fill(null);
-    this.loaded = new Uint8Array(TOTAL_FRAMES);
+    this.frames = new Array(this.totalFrames).fill(null);
+    this.loaded = new Uint8Array(this.totalFrames);
     this.decodedSet = new Set();
     this.restStarted = false;
+
+    this.sectionTop = 0;
+    this.scrollable = 1;
+    this.portraitBackdrop = null;
+    this.portraitFeatherCache = null;
 
     this.targetProgress = 0;
     this.smoothProgress = 0;
@@ -103,42 +92,35 @@ export class ScrollTransformController {
   }
 
   loadSingleFrame(idx, isInitial = false, onDone = null) {
-    const targetMaxW = this.isCompactDevice
-      ? Math.min(1440, Math.max(1080, Math.round(this.canvas.width * 1.65)))
-      : 0;
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
-      decodeScrollBitmap(img, targetMaxW)
-        .then((src) => {
-          this.frames[idx] = src;
-          this.loaded[idx] = 1;
-          this.decodedSet.add(idx);
-          if (isInitial || Math.abs(idx - this.lastDesiredIdx) <= 4) {
-            this.renderAtProgress(this.smoothProgress, true);
-          }
-          if (onDone) onDone();
-        })
-        .catch(() => {
-          this.frames[idx] = img;
-          this.loaded[idx] = 1;
-          if (isInitial || Math.abs(idx - this.lastDesiredIdx) <= 4) {
-            this.renderAtProgress(this.smoothProgress, true);
-          }
-          if (onDone) onDone();
-        });
+      const finalize = () => {
+        this.frames[idx] = img;
+        this.loaded[idx] = 1;
+        this.decodedSet.add(idx);
+        if (isInitial || Math.abs(idx - this.lastDesiredIdx) <= 4) {
+          this.renderAtProgress(this.smoothProgress, true);
+        }
+        if (onDone) onDone();
+      };
+      if (typeof img.decode === 'function') {
+        img.decode().then(finalize).catch(finalize);
+      } else {
+        finalize();
+      }
     };
     img.onerror = () => {
       if (onDone) onDone();
     };
-    img.src = `/assets/video_frames/frame_${padFrame(idx + 1)}.jpg`;
+    img.src = `${this.frameBase}/frame_${padFrame(idx + 1)}.jpg`;
   }
 
   startRestSequence() {
     if (this.restStarted) return;
     this.restStarted = true;
 
-    const order = buildProgressiveOrder(TOTAL_FRAMES).filter((i) => i !== 0);
+    const order = buildProgressiveOrder(this.totalFrames).filter((i) => i !== 0);
     let cursor = 0;
     const maxConcurrent = 10;
     let active = 0;
@@ -159,7 +141,7 @@ export class ScrollTransformController {
   }
 
   warmDecode(idx) {
-    if (idx < 0 || idx >= TOTAL_FRAMES || !this.loaded[idx] || this.decodedSet.has(idx)) {
+    if (idx < 0 || idx >= this.totalFrames || !this.loaded[idx] || this.decodedSet.has(idx)) {
       return;
     }
     const img = this.frames[idx];
@@ -175,6 +157,44 @@ export class ScrollTransformController {
     }
   }
 
+  buildPortraitCaches(cw, ch) {
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = cw;
+    bgCanvas.height = ch;
+    const bgCtx = bgCanvas.getContext('2d', { alpha: false });
+    const bgGrad = bgCtx.createLinearGradient(0, 0, 0, ch);
+    bgGrad.addColorStop(0, '#200103');
+    bgGrad.addColorStop(0.35, '#2b0103');
+    bgGrad.addColorStop(0.75, '#170205');
+    bgGrad.addColorStop(1, '#0c0204');
+    bgCtx.fillStyle = bgGrad;
+    bgCtx.fillRect(0, 0, cw, ch);
+    this.portraitBackdrop = bgCanvas;
+
+    const dy = Math.round(ch * 0.25);
+    const dh = Math.round((cw / 16) * 9 * 1.54);
+    const featherCanvas = document.createElement('canvas');
+    featherCanvas.width = cw;
+    featherCanvas.height = ch;
+    const fCtx = featherCanvas.getContext('2d');
+
+    const topFeather = Math.max(24, dh * 0.16);
+    const topGrad = fCtx.createLinearGradient(0, dy, 0, dy + topFeather);
+    topGrad.addColorStop(0, '#240103');
+    topGrad.addColorStop(1, 'rgba(36, 1, 3, 0)');
+    fCtx.fillStyle = topGrad;
+    fCtx.fillRect(0, dy - 2, cw, topFeather + 2);
+
+    const botFeather = Math.max(30, dh * 0.22);
+    const botGrad = fCtx.createLinearGradient(0, dy + dh - botFeather, 0, dy + dh);
+    botGrad.addColorStop(0, 'rgba(18, 2, 5, 0)');
+    botGrad.addColorStop(1, '#120205');
+    fCtx.fillStyle = botGrad;
+    fCtx.fillRect(0, dy + dh - botFeather, cw, botFeather + 2);
+
+    this.portraitFeatherCache = { canvas: featherCanvas, dy, dh };
+  }
+
   handleResize() {
     const parent = this.canvas?.parentElement;
     if (!parent) return;
@@ -182,6 +202,13 @@ export class ScrollTransformController {
     const rect = parent.getBoundingClientRect();
     const nextW = Math.max(1, Math.floor(rect.width * dpr));
     const nextH = Math.max(1, Math.floor(rect.height * dpr));
+
+    if (this.section) {
+      const secRect = this.section.getBoundingClientRect();
+      this.sectionTop = secRect.top + window.scrollY;
+      this.scrollable = Math.max(1, this.section.offsetHeight - window.innerHeight);
+    }
+
     if (
       this.lastDrawnSource &&
       nextW === this.canvas.width &&
@@ -193,28 +220,32 @@ export class ScrollTransformController {
     this.canvas.height = nextH;
     this.ctx.imageSmoothingEnabled = true;
     this.ctx.imageSmoothingQuality = 'high';
+    if (nextW < nextH) {
+      this.buildPortraitCaches(nextW, nextH);
+    } else {
+      this.portraitBackdrop = null;
+      this.portraitFeatherCache = null;
+    }
     this.lastDrawnSource = null;
     this.renderAtProgress(this.smoothProgress, true);
   }
 
   handleScroll() {
     if (!this.section) return;
-    const rect = this.section.getBoundingClientRect();
-    const scrollable = Math.max(1, this.section.offsetHeight - window.innerHeight);
-    const raw = -rect.top / scrollable;
+    const raw = (window.scrollY - this.sectionTop) / Math.max(1, this.scrollable);
     this.targetProgress = Math.min(1, Math.max(0, raw));
   }
 
   getTargetIndex(progress) {
-    return Math.min(TOTAL_FRAMES - 1, Math.max(0, Math.round(progress * (TOTAL_FRAMES - 1))));
+    return Math.min(this.totalFrames - 1, Math.max(0, Math.round(progress * (this.totalFrames - 1))));
   }
 
   findBestFrameIdx(desiredIdx) {
     if (this.loaded[desiredIdx]) return desiredIdx;
 
-    for (let offset = 1; offset < TOTAL_FRAMES; offset++) {
+    for (let offset = 1; offset < this.totalFrames; offset++) {
       const f = desiredIdx + offset;
-      if (f < TOTAL_FRAMES && this.loaded[f]) return f;
+      if (f < this.totalFrames && this.loaded[f]) return f;
       const b = desiredIdx - offset;
       if (b >= 0 && this.loaded[b]) return b;
     }
@@ -227,9 +258,9 @@ export class ScrollTransformController {
 
     const diff = this.targetProgress - this.smoothProgress;
     if (Math.abs(diff) > 0.00025) {
-      const rate = this.isCompactDevice ? 24 : 12;
+      const rate = this.useMobileFrames ? 42 : 14;
       const alpha = 1 - Math.exp(-dt * rate);
-      this.smoothProgress += Math.abs(diff) < 0.003 ? diff : diff * alpha;
+      this.smoothProgress += Math.abs(diff) < 0.004 ? diff : diff * alpha;
       this.renderAtProgress(this.smoothProgress, false);
     }
 
@@ -267,36 +298,19 @@ export class ScrollTransformController {
     ctx.imageSmoothingQuality = 'high';
 
     if (isPortrait) {
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
-      bgGrad.addColorStop(0, '#200103');
-      bgGrad.addColorStop(0.35, '#2b0103');
-      bgGrad.addColorStop(0.75, '#170205');
-      bgGrad.addColorStop(1, '#0c0204');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, cw, ch);
+      if (!this.portraitBackdrop || !this.portraitFeatherCache) {
+        this.buildPortraitCaches(cw, ch);
+      }
+      ctx.drawImage(this.portraitBackdrop, 0, 0);
 
-      const coverScale = Math.max(cw / sw, ch / sh);
-      const scale = Math.min(coverScale, (cw / sw) * 1.56);
+      const scale = Math.min(Math.max(cw / sw, ch / sh), (cw / sw) * 1.54);
       const dw = sw * scale;
       const dh = sh * scale;
       const dx = (cw - dw) * 0.5;
-      const dy = Math.round(ch * 0.23);
+      const dy = this.portraitFeatherCache.dy;
 
       ctx.drawImage(source, dx, dy, dw, dh);
-
-      const topFeather = Math.max(26, dh * 0.16);
-      const topGrad = ctx.createLinearGradient(0, dy, 0, dy + topFeather);
-      topGrad.addColorStop(0, '#240103');
-      topGrad.addColorStop(1, 'rgba(36, 1, 3, 0)');
-      ctx.fillStyle = topGrad;
-      ctx.fillRect(0, dy - 2, cw, topFeather + 2);
-
-      const botFeather = Math.max(32, dh * 0.2);
-      const botGrad = ctx.createLinearGradient(0, dy + dh - botFeather, 0, dy + dh);
-      botGrad.addColorStop(0, 'rgba(20, 2, 5, 0)');
-      botGrad.addColorStop(1, '#140205');
-      ctx.fillStyle = botGrad;
-      ctx.fillRect(0, dy + dh - botFeather, cw, botFeather + 2);
+      ctx.drawImage(this.portraitFeatherCache.canvas, 0, 0);
       return;
     }
 
