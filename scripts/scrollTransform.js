@@ -56,9 +56,9 @@ export class ScrollTransformController {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('scroll', this.handleScroll, { passive: true });
 
-    // Load frame 1 cleanly for immediate full 2560x1440 sharp render
+    // Load frame 1 cleanly for immediate sharp render; defer 121-frame sequence until intro finishes
     this.loadSingleFrame(0, true);
-    setTimeout(() => this.startRestSequence(), 2600);
+    setTimeout(() => this.startRestSequence(), 14000);
 
     this.handleScroll();
     this.renderAtProgress(0, true);
@@ -128,10 +128,19 @@ export class ScrollTransformController {
   handleResize() {
     const parent = this.canvas?.parentElement;
     if (!parent) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
     const rect = parent.getBoundingClientRect();
-    this.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-    this.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    const nextW = Math.max(1, Math.floor(rect.width * dpr));
+    const nextH = Math.max(1, Math.floor(rect.height * dpr));
+    if (
+      this.lastDrawnSource &&
+      nextW === this.canvas.width &&
+      Math.abs(nextH - this.canvas.height) < Math.round(90 * dpr)
+    ) {
+      return;
+    }
+    this.canvas.width = nextW;
+    this.canvas.height = nextH;
     this.ctx.imageSmoothingEnabled = true;
     this.ctx.imageSmoothingQuality = 'high';
     this.lastDrawnSource = null;

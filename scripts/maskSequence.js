@@ -33,7 +33,7 @@ function easeInExpo(t) {
  * the extending web matches the hand's web pixel-for-pixel with zero seam.
  */
 function prepareHandAndWebAssets(img) {
-  const maxWorkH = 1024;
+  const maxWorkH = 720;
   const srcScale = img.naturalHeight > maxWorkH ? maxWorkH / img.naturalHeight : 1;
   const w = Math.max(1, Math.round(img.naturalWidth * srcScale));
   const h = Math.max(1, Math.round(img.naturalHeight * srcScale));
@@ -382,6 +382,7 @@ export class SpiderIntroController {
     this.onMainReveal = onMainReveal;
 
     this.frames = new Array(TOTAL_FRAMES);
+    this.decodedReady = new Uint8Array(TOTAL_FRAMES);
     this.handCutout = null;
     this.palmRope = null;
     this.webTile = null;
@@ -398,6 +399,8 @@ export class SpiderIntroController {
     };
 
     this.loadedFrames = 0;
+    this.decodedFrames = 0;
+    this.preloadStartMs = 0;
     this.handLoaded = false;
 
     this.phase = 'idle';
@@ -420,8 +423,17 @@ export class SpiderIntroController {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.canvas.width = Math.max(1, Math.floor(w * dpr));
-    this.canvas.height = Math.max(1, Math.floor(h * dpr));
+    const nextW = Math.max(1, Math.floor(w * dpr));
+    const nextH = Math.max(1, Math.floor(h * dpr));
+    if (
+      this.backdropCache &&
+      nextW === this.canvas.width &&
+      Math.abs(nextH - this.canvas.height) < Math.round(90 * dpr)
+    ) {
+      return;
+    }
+    this.canvas.width = nextW;
+    this.canvas.height = nextH;
     this.ctx.imageSmoothingEnabled = true;
     this.ctx.imageSmoothingQuality = 'high';
     this.buildBackdropCache();
@@ -541,22 +553,81 @@ export class SpiderIntroController {
   preloadAssets() {
     this.releasedMemory = false;
     this.phase = 'loading';
+    this.loadedFrames = 0;
+    this.decodedFrames = 0;
+    this.decodedReady.fill(0);
+    this.preloadStartMs = performance.now();
     let started = false;
+    let loadRaf = null;
+
+    const drawLoadingProgress = () => {
+      if (started || this.phase !== 'loading') return;
+      this.clearWithBackdrop(1);
+      const cw = this.canvas.width;
+      const ch = this.canvas.height;
+      const pct = Math.min(1, this.decodedFrames / TOTAL_FRAMES);
+      const barW = Math.min(cw * 0.56, 340);
+      const barH = Math.max(3, Math.round(ch * 0.004));
+      const bx = (cw - barW) * 0.5;
+      const by = ch * 0.5;
+
+      this.ctx.save();
+      this.ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      this.ctx.fillRect(bx, by, barW, barH);
+      this.ctx.fillStyle = '#ff1e38';
+      this.ctx.shadowColor = 'rgba(255, 30, 56, 0.8)';
+      this.ctx.shadowBlur = 12;
+      this.ctx.fillRect(bx, by, barW * pct, barH);
+
+      const fontSize = Math.max(11, Math.round(Math.min(cw, ch) * 0.018));
+      this.ctx.shadowBlur = 0;
+      this.ctx.font = `500 ${fontSize}px "JetBrains Mono", monospace`;
+      this.ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(`LOADING SEQUENCE ${Math.round(pct * 100)}%`, cw * 0.5, by - fontSize * 1.1);
+      this.ctx.restore();
+    };
+
+    const scheduleLoadingPaint = () => {
+      if (started || this.phase !== 'loading' || loadRaf) return;
+      loadRaf = requestAnimationFrame(() => {
+        loadRaf = null;
+        drawLoadingProgress();
+      });
+    };
+
+    drawLoadingProgress();
 
     const tryStart = () => {
-      if (!started && this.phase !== 'done' && this.loadedFrames >= 12 && this.handLoaded) {
+      if (started || this.phase === 'done' || !this.handLoaded) return;
+
+      const allReady = this.decodedFrames >= TOTAL_FRAMES;
+      let bufferEnough = false;
+      if (this.decodedFrames >= 48) {
+        const elapsedSec = Math.max(0.15, (performance.now() - this.preloadStartMs) / 1000);
+        const rate = this.decodedFrames / elapsedSec;
+        const estRemainingDl = (TOTAL_FRAMES - this.decodedFrames) / Math.max(1, rate);
+        const totalPlaySec = TOTAL_FRAMES / FPS;
+        bufferEnough = estRemainingDl < totalPlaySec * 0.72 || this.decodedFrames >= 104;
+      }
+
+      if (allReady || bufferEnough) {
         started = true;
+        if (loadRaf) cancelAnimationFrame(loadRaf);
         this.playFromStart();
+      } else {
+        scheduleLoadingPaint();
       }
     };
 
-    // Failsafe so intro never hangs the page if any asset stalls
+    // Failsafe so intro never stalls indefinitely on very slow connections
     setTimeout(() => {
       if (!started && this.phase !== 'done') {
         started = true;
+        if (loadRaf) cancelAnimationFrame(loadRaf);
         this.playFromStart();
       }
-    }, 2400);
+    }, 9000);
 
     // Load Hand PNG FIRST so it never waits behind 142 mask frames
     const handImg = new Image();
@@ -590,10 +661,18 @@ export class SpiderIntroController {
     };
     handImg.src = '/assets/images/spidey-hand.png';
 
-    // Load 142 mask frames using a controlled 6-socket queue instead of flooding 142 requests at once
+    // Load and off-thread decode 142 mask frames over HTTP/2 with controlled concurrency
     let nextFrame = 1;
     let active = 0;
-    const maxConcurrent = 6;
+    const maxConcurrent = 14;
+
+    const markDecoded = (idx) => {
+      if (!this.decodedReady[idx - 1]) {
+        this.decodedReady[idx - 1] = 1;
+        this.decodedFrames++;
+      }
+      tryStart();
+    };
 
     const pumpFrames = () => {
       if (this.phase === 'done') return;
@@ -605,14 +684,18 @@ export class SpiderIntroController {
         img.onload = () => {
           this.loadedFrames++;
           active--;
-          tryStart();
           pumpFrames();
+          if (typeof img.decode === 'function') {
+            img.decode().then(() => markDecoded(idx)).catch(() => markDecoded(idx));
+          } else {
+            markDecoded(idx);
+          }
         };
         img.onerror = () => {
           this.loadedFrames++;
           active--;
-          tryStart();
           pumpFrames();
+          markDecoded(idx);
         };
         img.src = `/assets/mask_frames/frame_${padFrame(idx)}.jpg`;
         this.frames[idx - 1] = img;
@@ -900,12 +983,19 @@ export class SpiderIntroController {
   }
 
   getHandGeometry() {
+    const cw = this.canvas.width;
     const ch = this.canvas.height;
     const srcW = this.handCutout ? this.handCutout.width : 800;
     const srcH = this.handCutout ? this.handCutout.height : 1066;
+    const aspect = srcW / srcH;
 
-    const drawH = ch * 0.78;
-    const drawW = (srcW / srcH) * drawH;
+    let drawH = ch * 0.78;
+    let drawW = aspect * drawH;
+    const maxDrawW = cw * 0.74;
+    if (drawW > maxDrawW) {
+      drawW = maxDrawW;
+      drawH = drawW / aspect;
+    }
     const drawX = 0;
     const drawY = (ch - drawH) * 0.52;
 
