@@ -1,0 +1,11 @@
+{
+  "name": "kashish-monga-spiderman-portfolio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Spider-Man themed interactive motion graphic designer portfolio for Kashish Monga",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  }
+}

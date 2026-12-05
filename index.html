@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kashish Monga — Motion Graphic Designer | Video Editor</title>
+  <meta name="description" content="Spider-Man themed portfolio of Kashish Monga — Motion Graphic Designer | Video Editor." />
+
+  <!-- Earlier Portfolio Fonts (Syne + Space Grotesk + JetBrains Mono) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/styles/main.css" />
+</head>
+<body class="is-intro-locked">
+  <div class="cinema-grain" aria-hidden="true"></div>
+
+  <!-- Top Studio HUD Bar: Spacer Left | ABOUT, BRANDS, SKILLS, CONTACT | OPEN FOR PROJECTS -->
+  <header class="top-hud" id="topHud">
+    <span class="top-hud__spacer" aria-hidden="true"></span>
+
+    <nav class="top-hud__nav" aria-label="Primary Navigation">
+      <a href="#about" data-nav="about">ABOUT</a>
+      <a href="#brands" data-nav="brands">BRANDS</a>
+      <a href="#skills" data-nav="skills">SKILLS</a>
+      <a href="#collaborate" data-nav="collaborate">CONTACT</a>
+    </nav>
+
+    <div class="top-hud__actions">
+      <a href="#collaborate" class="hud-action-btn hud-action-btn--crimson" id="openProjectsBtn">
+        <span class="hud-pulse"></span>
+        <span>OPEN FOR PROJECTS</span>
+      </a>
+      <button type="button" class="hud-action-btn hud-action-btn--icon" id="replayIntroBtn" title="Replay Mask Intro">
+        ↺
+      </button>
+    </div>
+  </header>
+
+  <!-- INTRO OVERLAY: Fast 142 Mask -> Mask Exits Left -> Seamless Hand PNG Web-Pull -->
+  <div class="intro-stage" id="introStage">
+    <canvas id="introCanvas" class="intro-canvas"></canvas>
+    <button type="button" class="skip-pill" id="skipIntroBtn">SKIP INTRO →</button>
+  </div>
+
+  <!-- Right-Side Compact Hanging HQ Spider PNG + Side Telemetry Rail -->
+  <div class="scroll-hangers" id="scrollHangers" aria-hidden="true">
+    <div class="hanger hanger--right" id="rightHanger">
+      <div class="hanger__web-line" id="rightWebLine"></div>
+      <canvas id="rightSpiderCanvas" class="hanger__canvas hanger__canvas--spider"></canvas>
+    </div>
+
+    <div class="hud-side-rail" id="hudSideRail">
+      <span id="railSectionName">MAIN FRAME</span>
+      <span id="railPercent">000%</span>
+    </div>
+  </div>
+
+  <!-- MAIN PORTFOLIO WRAPPER -->
+  <main class="portfolio-wrapper" id="portfolioWrapper">
+    <canvas id="spiderBgCanvas" class="spider-bg-canvas" aria-hidden="true"></canvas>
+
+    <!-- Background Decorative Layer (Single HQ Spider + Soft Blurred Masks, zero spider webs) -->
+    <div class="unified-bg-layer" aria-hidden="true">
+      <canvas class="bg-hq-spider bg-hq-spider--single" data-bg-spider="1"></canvas>
+
+      <div class="bg-mask bg-mask--red bg-mask--1"></div>
+      <div class="bg-mask bg-mask--black bg-mask--2"></div>
+      <div class="bg-mask bg-mask--red bg-mask--3"></div>
+    </div>
+
+    <!-- SECTION 1: MAIN FRAME (121 COMPRESSED FRAMES SCROLL ANIMATION + LEFT HERO + CENTERED STATS & HIRE ME) -->
+    <section class="main-hero-section" id="main-frame">
+      <div class="main-hero-sticky">
+        <canvas id="transformCanvas" class="transform-canvas"></canvas>
+        <div class="hero-scrim" aria-hidden="true"></div>
+
+        <div class="section-container main-hero-inner">
+          <div class="main-hero-head">
+            <h1 class="hero-name">Kashish Monga</h1>
+            <p class="hero-role">Motion Graphic Designer | Video Editor</p>
+          </div>
+
+          <div class="hero-stats-band">
+            <div class="ref-stats-row">
+              <div class="ref-stat">
+                <strong>3</strong>
+                <span>YEARS OF EXPERIENCE</span>
+              </div>
+              <span class="ref-slash" aria-hidden="true"></span>
+              <div class="ref-stat">
+                <strong>9+</strong>
+                <span>BRANDS</span>
+              </div>
+              <span class="ref-slash" aria-hidden="true"></span>
+              <div class="ref-stat">
+                <strong>9+</strong>
+                <span>TOOLS</span>
+              </div>
+            </div>
+
+            <a href="#collaborate" class="hero-hire-btn" id="heroHireBtn">HIRE ME</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: ABOUT (NO DESIGNATION + "HI, I AM KASHISH MONGA" + LOOPING HELLO ANIMATION) -->
+    <section class="about-section reveal-section" id="about">
+      <div class="section-container">
+        <div class="section-header">
+          <span class="kicker-mono">// ABOUT ME</span>
+          <h2 class="section-heading">About</h2>
+        </div>
+
+        <div class="about-card spider-brackets">
+          <video
+            id="aboutHelloVideo"
+            class="about-hello-video"
+            src="/assets/video/hello-gesture.mp4"
+            autoplay
+            loop
+            muted
+            playsinline
+            preload="metadata"
+          ></video>
+          <div class="about-hello-scrim" aria-hidden="true"></div>
+          <div class="about-card__content">
+            <p class="about-card__lead">Hi, I am Kashish Monga.</p>
+            <p class="about-card__body">
+              Over a 3-year journey in motion graphics and video editing, I've crafted kinetic visuals, edits, and brand stories for 9+ brands.
+            </p>
+            <div class="about-card__chips">
+              <span class="skill-chip">Motion Graphics</span>
+              <span class="skill-chip">Commercial Editing</span>
+              <span class="skill-chip">Kinetic Type</span>
+              <span class="skill-chip">AI Workflows</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: BRAND COLLABORATIONS (9 BRANDS, NO CP PLUS, PURE RED THEME) -->
+    <section class="brands-section reveal-section" id="brands">
+      <div class="section-container">
+        <div class="section-header">
+          <span class="kicker-mono">// CLIENT ROSTER [A → Z]</span>
+          <h2 class="section-heading">Brand Collaborations</h2>
+          <p class="section-subtitle">Where I’ve Brought Ideas to Life</p>
+        </div>
+
+        <ol class="brands-list" id="brandsList"></ol>
+      </div>
+    </section>
+
+    <!-- CENTERED HIGH-RES BLACK SPIDER BETWEEN BRANDS & SKILLS -->
+    <div class="brands-skills-spider" aria-hidden="true">
+      <img
+        src="/assets/images/center-black-spider.png"
+        alt=""
+        class="brands-skills-spider__img"
+        decoding="async"
+      />
+    </div>
+
+    <!-- SECTION 3: SKILLS (SOFTWARES WITH BLENDED SPIDER-MAN MASK INSIDE BOXES) -->
+    <section class="interactive-section reveal-section" id="skills">
+      <div class="section-container">
+        <div class="section-header">
+          <span class="kicker-mono">// CORE SOFTWARES</span>
+          <h2 class="section-heading">Skills</h2>
+        </div>
+
+        <div class="clickable-hub">
+          <div class="hub-pills" id="skillsPills" role="tablist" aria-label="Skills Softwares"></div>
+          <div class="hub-detail-panel spider-brackets" id="skillDetailPanel" role="tabpanel">
+            <div class="box-mask-layer box-mask-layer--panel" aria-hidden="true"></div>
+            <div class="spider-panel-pulse" aria-hidden="true"></div>
+            <div class="hub-detail-panel__content">
+              <div class="hub-detail-panel__head">
+                <span class="hub-code-badge" id="skillCodeBadge">AE</span>
+                <span class="kicker-mono" id="skillTag">MOTION &amp; COMPOSITING</span>
+              </div>
+              <h3 class="hub-detail-panel__title" id="skillTitle">After Effects</h3>
+              <div class="hub-detail-panel__chips" id="skillChips"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: TOOLS (LEFT CORNER TILTED SPIDER-MAN, LOW OPACITY, NON-INTRUSIVE) -->
+    <section class="interactive-section reveal-section tools-section" id="tools">
+      <div class="tools-spidey-wrap" aria-hidden="true">
+        <div class="tools-spidey-bg"></div>
+      </div>
+      <div class="section-container">
+        <div class="section-header">
+          <span class="kicker-mono">// AI &amp; CREATIVE PIPELINE</span>
+          <h2 class="section-heading">Tools</h2>
+        </div>
+
+        <div class="tools-deck" id="toolsDeck"></div>
+        <div class="tool-inspector spider-brackets" id="toolInspector">
+          <div class="tool-inspector__content">
+            <span class="kicker-mono" id="toolCategory">SCRIPT &amp; CONCEPT ENGINE</span>
+            <h3 class="tool-inspector__name" id="toolName">Claude</h3>
+            <p class="tool-inspector__desc" id="toolDesc"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: CTA WITH RIGHT-BLENDED MASK + "LET'S MAKE YOUR BRAND MOVE" + EMAIL & COPY -->
+    <footer class="collab-footer reveal-section" id="collaborate">
+      <div class="section-container">
+        <div class="collab-card spider-brackets">
+          <canvas class="collab-spider-right" data-cta-spider="1" aria-hidden="true"></canvas>
+          <div class="collab-card__content">
+            <span class="kicker-mono">// BRAND COLLABORATIONS OPEN</span>
+            <h2 class="collab-card__title">LET'S MAKE YOUR BRAND MOVE</h2>
+
+            <div class="collab-actions">
+              <a href="mailto:kmonga290@gmail.com" class="cta-btn cta-btn--primary" id="collabMailCta">
+                <span>kmonga290@gmail.com</span>
+              </a>
+              <button type="button" class="cta-btn cta-btn--ghost" id="copyMailBtn">
+                <span>COPY EMAIL</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom footer with bold closing message -->
+        <div class="footer-bottom">
+          <p class="footer-thankyou">THANK YOU FOR WATCHING</p>
+          <span class="footer-copy">© 2026 KASHISH MONGA — SPIDER-VERSE PORTFOLIO</span>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <script type="module" src="/scripts/app.js"></script>
+</body>
+</html>
