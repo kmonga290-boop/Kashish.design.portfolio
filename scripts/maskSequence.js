@@ -668,7 +668,7 @@ export class SpiderIntroController {
       this.handLoaded = true;
       tryStart();
     };
-    handImg.src = '/assets/images/spidey-hand.png';
+    handImg.src = '/assets/images/spidey-hand.webp';
 
     // Load all 142 high-quality frames cleanly (9:16 mobile set for portrait screens, 16:9 for desktop)
     const frameBase = this.useMobileFrames ? '/assets/mask_frames_mobile' : '/assets/mask_frames';
@@ -709,7 +709,7 @@ export class SpiderIntroController {
           pumpFrames();
           markDecoded(slot);
         };
-        img.src = `${frameBase}/frame_${padFrame(frameNum)}.jpg`;
+        img.src = `${frameBase}/frame_${padFrame(frameNum)}.webp`;
         this.frames[slot] = img;
       }
     };

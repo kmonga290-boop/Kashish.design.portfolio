@@ -68,11 +68,19 @@ function resolveRequestFile(urlPath) {
 
   if (cleanUrl.startsWith('/assets/mask_frames/')) {
     const fileName = path.basename(cleanUrl);
-    if (!/^frame_\d{4}\.jpg$/i.test(fileName)) return null;
+    if (!/^frame_\d{4}\.(webp|jpg)$/i.test(fileName)) return null;
     const localCandidate = path.join(__dirname, 'assets', 'mask_frames', fileName);
     if (fs.existsSync(localCandidate)) return localCandidate;
     const fallbackCandidate = path.join(FALLBACK_FRAMES_DIR, fileName);
     if (fs.existsSync(fallbackCandidate)) return fallbackCandidate;
+    return null;
+  }
+
+  if (cleanUrl.startsWith('/assets/mask_frames_mobile/')) {
+    const fileName = path.basename(cleanUrl);
+    if (!/^frame_\d{4}\.(webp|jpg)$/i.test(fileName)) return null;
+    const candidate = path.join(__dirname, 'assets', 'mask_frames_mobile', fileName);
+    if (fs.existsSync(candidate)) return candidate;
     return null;
   }
 
@@ -88,8 +96,16 @@ function resolveRequestFile(urlPath) {
 
   if (cleanUrl.startsWith('/assets/video_frames/')) {
     const fileName = path.basename(cleanUrl);
-    if (!/^frame_\d{4}\.jpg$/i.test(fileName)) return null;
+    if (!/^frame_\d{4}\.(webp|jpg)$/i.test(fileName)) return null;
     const candidate = path.join(__dirname, 'assets', 'video_frames', fileName);
+    if (fs.existsSync(candidate)) return candidate;
+    return null;
+  }
+
+  if (cleanUrl.startsWith('/assets/video_frames_mobile/')) {
+    const fileName = path.basename(cleanUrl);
+    if (!/^frame_\d{4}\.(webp|jpg)$/i.test(fileName)) return null;
+    const candidate = path.join(__dirname, 'assets', 'video_frames_mobile', fileName);
     if (fs.existsSync(candidate)) return candidate;
     return null;
   }

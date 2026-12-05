@@ -224,7 +224,7 @@ export function initSpiderAssetsAndHangers() {
   initAboutHelloLoop();
 
   const spiderImg = new Image();
-  spiderImg.src = '/assets/images/spider-emblem.png?v=3';
+  spiderImg.src = '/assets/images/spider-emblem.webp?v=4';
   spiderImg.onload = () => {
     const cleanSpider = stripOuterStudioBg(spiderImg);
 
