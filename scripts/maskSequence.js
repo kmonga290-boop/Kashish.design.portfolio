@@ -1,9 +1,9 @@
 const TOTAL_FRAMES = 142;
 const PLAYBACK_FPS = 34;
 
-const DURATION_MASK_EXIT = 340;
-const DURATION_HAND_ENTER = 200;
-const DURATION_WEB_SHOOT = 340;
+const DURATION_MASK_EXIT = 420;
+const DURATION_HAND_ENTER = 280;
+const DURATION_WEB_SHOOT = 460;
 const DURATION_WEB_PULL = 860;
 
 function getSourceSize(src) {
@@ -831,16 +831,16 @@ export class SpiderIntroController {
 
     if (this.phase === 'hand-enter') {
       const t = Math.min(1, (now - this.phaseStart) / DURATION_HAND_ENTER);
-      const eased = easeOutCubic(t);
+      const moveEase = easeOutCubic(Math.min(1, t / 0.78));
 
       this.clearWithBackdrop(1);
       const geom = this.getHandGeometry();
-      const slideX = -geom.drawW * 0.88 * (1 - eased);
+      const slideX = -geom.drawW * 0.88 * (1 - moveEase);
       this.drawHand(geom, slideX);
 
       if (t >= 1) {
         this.phase = 'web-shoot';
-        this.phaseStart = now - 16;
+        this.phaseStart = now;
       }
       this.rafId = requestAnimationFrame(this.tick);
       return;
@@ -848,7 +848,7 @@ export class SpiderIntroController {
 
     if (this.phase === 'web-shoot') {
       const t = Math.min(1, (now - this.phaseStart) / DURATION_WEB_SHOOT);
-      const eased = easeOutExpo(t);
+      const eased = easeOutCubic(t);
       const cw = this.canvas.width;
 
       this.clearWithBackdrop(1);
@@ -1001,7 +1001,7 @@ export class SpiderIntroController {
       this.featheredMaskCache = maskCanvas;
     }
 
-    const alpha = Math.max(0, 1 - Math.pow(progress, 2.2) * 0.85);
+    const alpha = Math.max(0, 1 - easeInOutCubic(progress));
     if (alpha <= 0.01) return;
     this.ctx.save();
     this.ctx.globalAlpha = alpha;

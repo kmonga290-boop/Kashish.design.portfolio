@@ -249,6 +249,23 @@ export function initSpiderAssetsAndHangers() {
       const bctx = bgSpider.getContext('2d');
       bctx.clearRect(0, 0, w, h);
       bctx.drawImage(cleanSpider, 0, 0, w, h);
+
+      const positionMobileSpider = () => {
+        if (window.innerWidth <= 768) {
+          const brands = document.getElementById('brands');
+          const brandsList = document.getElementById('brandsList');
+          if (brands && brandsList) {
+            const centerY = brands.offsetTop + brandsList.offsetTop + brandsList.offsetHeight * 0.5;
+            bgSpider.style.top = `${Math.round(centerY)}px`;
+          }
+        } else {
+          bgSpider.style.top = '';
+        }
+      };
+
+      positionMobileSpider();
+      window.addEventListener('resize', positionMobileSpider);
+      document.fonts?.ready?.then(positionMobileSpider);
     }
 
     const ctaSpider = document.querySelector('[data-cta-spider]');

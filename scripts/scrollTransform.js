@@ -1,5 +1,5 @@
 const DESKTOP_FRAMES = 121;
-const MOBILE_FRAMES = 61;
+const MOBILE_FRAMES = 121;
 
 function padFrame(num) {
   return String(num).padStart(4, '0');
@@ -172,27 +172,36 @@ export class ScrollTransformController {
     this.portraitBackdrop = bgCanvas;
 
     const dy = Math.round(ch * 0.25);
-    const dh = Math.round((cw / 16) * 9 * 1.54);
-    const featherCanvas = document.createElement('canvas');
-    featherCanvas.width = cw;
-    featherCanvas.height = ch;
-    const fCtx = featherCanvas.getContext('2d');
+    const dh = Math.max(2, Math.round((cw / 16) * 9 * 1.54));
 
-    const topFeather = Math.max(24, dh * 0.16);
-    const topGrad = fCtx.createLinearGradient(0, dy, 0, dy + topFeather);
-    topGrad.addColorStop(0, '#240103');
-    topGrad.addColorStop(1, 'rgba(36, 1, 3, 0)');
-    fCtx.fillStyle = topGrad;
-    fCtx.fillRect(0, dy - 2, cw, topFeather + 2);
+    // Offscreen alpha-feathered frame buffer eliminates any horizontal edge/step at bottom of desk
+    const frameBuf = document.createElement('canvas');
+    frameBuf.width = cw;
+    frameBuf.height = dh;
 
-    const botFeather = Math.max(30, dh * 0.22);
-    const botGrad = fCtx.createLinearGradient(0, dy + dh - botFeather, 0, dy + dh);
-    botGrad.addColorStop(0, 'rgba(18, 2, 5, 0)');
-    botGrad.addColorStop(1, '#120205');
-    fCtx.fillStyle = botGrad;
-    fCtx.fillRect(0, dy + dh - botFeather, cw, botFeather + 2);
+    const alphaMask = document.createElement('canvas');
+    alphaMask.width = cw;
+    alphaMask.height = dh;
+    const aCtx = alphaMask.getContext('2d');
+    const aGrad = aCtx.createLinearGradient(0, 0, 0, dh);
+    aGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    aGrad.addColorStop(0.11, 'rgba(0, 0, 0, 0.55)');
+    aGrad.addColorStop(0.22, 'rgba(0, 0, 0, 1)');
+    aGrad.addColorStop(0.60, 'rgba(0, 0, 0, 1)');
+    aGrad.addColorStop(0.74, 'rgba(0, 0, 0, 0.72)');
+    aGrad.addColorStop(0.87, 'rgba(0, 0, 0, 0.34)');
+    aGrad.addColorStop(0.95, 'rgba(0, 0, 0, 0.1)');
+    aGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    aCtx.fillStyle = aGrad;
+    aCtx.fillRect(0, 0, cw, dh);
 
-    this.portraitFeatherCache = { canvas: featherCanvas, dy, dh };
+    this.portraitFeatherCache = {
+      frameBuf,
+      frameCtx: frameBuf.getContext('2d'),
+      alphaMask,
+      dy,
+      dh
+    };
   }
 
   handleResize() {
@@ -257,10 +266,10 @@ export class ScrollTransformController {
     this.lastTickMs = now;
 
     const diff = this.targetProgress - this.smoothProgress;
-    if (Math.abs(diff) > 0.00025) {
-      const rate = this.useMobileFrames ? 42 : 14;
+    if (Math.abs(diff) > 0.0002) {
+      const rate = this.useMobileFrames ? 20 : 14;
       const alpha = 1 - Math.exp(-dt * rate);
-      this.smoothProgress += Math.abs(diff) < 0.004 ? diff : diff * alpha;
+      this.smoothProgress += Math.abs(diff) < 0.002 ? diff : diff * alpha;
       this.renderAtProgress(this.smoothProgress, false);
     }
 
@@ -301,16 +310,22 @@ export class ScrollTransformController {
       if (!this.portraitBackdrop || !this.portraitFeatherCache) {
         this.buildPortraitCaches(cw, ch);
       }
-      ctx.drawImage(this.portraitBackdrop, 0, 0);
-
+      const { frameBuf, frameCtx, alphaMask, dy, dh } = this.portraitFeatherCache;
       const scale = Math.min(Math.max(cw / sw, ch / sh), (cw / sw) * 1.54);
       const dw = sw * scale;
-      const dh = sh * scale;
       const dx = (cw - dw) * 0.5;
-      const dy = this.portraitFeatherCache.dy;
 
-      ctx.drawImage(source, dx, dy, dw, dh);
-      ctx.drawImage(this.portraitFeatherCache.canvas, 0, 0);
+      frameCtx.globalCompositeOperation = 'source-over';
+      frameCtx.clearRect(0, 0, cw, dh);
+      frameCtx.imageSmoothingEnabled = true;
+      frameCtx.imageSmoothingQuality = 'high';
+      frameCtx.drawImage(source, dx, 0, dw, dh);
+      frameCtx.globalCompositeOperation = 'destination-in';
+      frameCtx.drawImage(alphaMask, 0, 0);
+      frameCtx.globalCompositeOperation = 'source-over';
+
+      ctx.drawImage(this.portraitBackdrop, 0, 0);
+      ctx.drawImage(frameBuf, 0, dy);
       return;
     }
 

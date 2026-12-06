@@ -1446,6 +1446,7 @@ body.is-main-ready .spider-bg-canvas {
   .interactive-section,
   .collab-footer {
     padding: 3.6rem 0;
+    scroll-margin-top: 5.2rem;
   }
 
   .section-heading {
@@ -1495,7 +1496,16 @@ body.is-main-ready .spider-bg-canvas {
   }
 
   .main-hero-section {
-    height: 138vh;
+    height: 175vh;
+  }
+
+  .bg-hq-spider--single {
+    left: 50%;
+    right: auto;
+    top: 42%;
+    width: clamp(210px, 58vw, 275px);
+    opacity: 0.28;
+    transform: translate(-50%, -50%);
   }
 
   .main-hero-inner {
