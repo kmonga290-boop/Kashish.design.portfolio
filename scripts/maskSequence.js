@@ -929,8 +929,13 @@ export class SpiderIntroController {
   }
 
   getMaskDrawRect(cw, ch, iw, ih) {
-    // Both 9:16 mobile frames and 16:9 desktop frames match their viewport aspect smoothly with cover scaling
-    const scale = Math.max(cw / iw, ch / ih);
+    const coverScale = Math.max(cw / iw, ch / ih);
+    const isPortraitScreen = cw < ch;
+    const isLandscapeAsset = iw > ih;
+    // Prevent 3.8x over-zoom if a laptop window is resized live to mobile portrait after preloading 16:9 frames
+    const scale = isPortraitScreen && isLandscapeAsset
+      ? Math.min(coverScale, (cw / iw) * 1.48)
+      : coverScale;
     const dw = iw * scale;
     const dh = ih * scale;
     const dx = (cw - dw) / 2;
