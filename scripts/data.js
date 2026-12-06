@@ -1,9 +1,9 @@
 // Exact 9 Brands sorted strictly A to Z (top to bottom) with Google Drive links
 export const BRANDS_AZ = [
-  { name: 'Code', url: 'https://drive.google.com/drive/u/0/folders/1phM1YKwjEy2djWfZtXD0bX10vox66SIA' },
-  { name: 'Gas-O-Fast', url: 'https://drive.google.com/drive/u/0/folders/1aQXjK3ZlGYl7MkFXySW8gYkk0Nid-K5G' },
+  { name: 'Code Wildstone', url: 'https://drive.google.com/drive/u/0/folders/1phM1YKwjEy2djWfZtXD0bX10vox66SIA' },
+  { name: 'Gas-O-Fast Mankind', url: 'https://drive.google.com/drive/u/0/folders/1aQXjK3ZlGYl7MkFXySW8gYkk0Nid-K5G' },
   { name: 'HealthOK', url: 'https://drive.google.com/drive/u/0/folders/16i0sSq4QfeJTmwDM6k8Qwgvp8zB4eFvS' },
-  { name: 'Nimulid Strong', url: 'https://drive.google.com/drive/u/0/folders/1J9JZhqQx9xy3_cKH6sqtt2RiY-qbja5u' },
+  { name: 'Nimulid Strong Mankind', url: 'https://drive.google.com/drive/u/0/folders/1J9JZhqQx9xy3_cKH6sqtt2RiY-qbja5u' },
   { name: 'Prega News', url: 'https://drive.google.com/drive/u/0/folders/1NyVEMxQqOkuL2dHak1D5dQn9z6Tk5qyg' },
   { name: 'Rockford', url: 'https://drive.google.com/drive/u/0/folders/1PGONC1MU8j7e32LCYrJd_iOh6Rvx87Cp' },
   { name: 'Singhasan', url: 'https://drive.google.com/drive/u/0/folders/1_u4Oa8AosCNNgG4L8MeXKYb-grhcKWrt' },

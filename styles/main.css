@@ -66,16 +66,6 @@ body.is-intro-locked {
   border-radius: 999px;
 }
 
-.cinema-grain {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 95;
-  opacity: 0.025;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.72) 0.5px, transparent 0.5px);
-  background-size: 4px 4px;
-}
-
 /* Spider-Man HUD Corner Brackets */
 .spider-brackets {
   position: relative;
@@ -427,8 +417,6 @@ body.is-main-ready .spider-bg-canvas {
   overflow: hidden;
   display: flex;
   align-items: stretch;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 84%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 84%, transparent 100%);
 }
 
 .transform-canvas {
@@ -437,6 +425,8 @@ body.is-main-ready .spider-bg-canvas {
   width: 100%;
   height: 100%;
   display: block;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 84%, transparent 100%);
 }
 
 .hero-scrim {
@@ -549,7 +539,7 @@ body.is-main-ready .spider-bg-canvas {
   box-shadow: 0 0 12px rgba(255, 30, 56, 0.65);
 }
 
-/* Straight non-italic HIRE ME button with continuous gentle scale-in/scale-out motion */
+/* Straight non-italic HIRE ME button with bright crimson glow and pulse */
 .hero-hire-btn {
   margin-top: 2.1rem;
   display: inline-flex;
@@ -557,37 +547,51 @@ body.is-main-ready .spider-bg-canvas {
   justify-content: center;
   padding: 0.95rem 2.4rem;
   border-radius: 6px;
-  border: 1.5px solid var(--crimson);
-  background: linear-gradient(135deg, rgba(255, 30, 56, 0.24), rgba(16, 6, 10, 0.94));
+  border: 1.5px solid #ff6376;
+  background: linear-gradient(135deg, #ff2d47 0%, #e3122a 55%, #b80c21 100%);
   color: #ffffff;
   font-family: var(--font-mono);
   font-style: normal;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.84rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   text-decoration: none;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
   cursor: pointer;
-  box-shadow: 0 8px 28px rgba(255, 30, 56, 0.28);
+  box-shadow:
+    0 0 26px rgba(255, 30, 56, 0.62),
+    0 10px 30px rgba(255, 30, 56, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
   animation: hireScalePulse 2.4s ease-in-out infinite;
-  transition: background 0.25s ease, box-shadow 0.25s ease;
+  transition: background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
 .hero-hire-btn:hover {
   animation-play-state: paused;
   transform: scale(1.07);
-  background: linear-gradient(135deg, var(--crimson), #b80d22);
-  box-shadow: 0 12px 34px rgba(255, 30, 56, 0.54);
+  border-color: #ff8c9a;
+  background: linear-gradient(135deg, #ff475e 0%, #ff1e38 60%, #cc0d24 100%);
+  box-shadow:
+    0 0 40px rgba(255, 50, 76, 0.88),
+    0 14px 40px rgba(255, 30, 56, 0.66),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 @keyframes hireScalePulse {
   0%, 100% {
     transform: scale(1);
-    box-shadow: 0 6px 22px rgba(255, 30, 56, 0.24);
+    box-shadow:
+      0 0 22px rgba(255, 30, 56, 0.56),
+      0 8px 26px rgba(255, 30, 56, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
   }
   50% {
     transform: scale(1.06);
-    box-shadow: 0 12px 34px rgba(255, 30, 56, 0.48);
+    box-shadow:
+      0 0 36px rgba(255, 50, 76, 0.85),
+      0 14px 40px rgba(255, 30, 56, 0.62),
+      inset 0 1px 0 rgba(255, 255, 255, 0.42);
   }
 }
 
@@ -1433,10 +1437,6 @@ body.is-main-ready .spider-bg-canvas {
 }
 
 @media (max-width: 768px) {
-  .cinema-grain {
-    display: none;
-  }
-
   .section-container {
     width: min(100% - 2rem, 1140px);
   }
@@ -1472,7 +1472,8 @@ body.is-main-ready .spider-bg-canvas {
     height: 138vh;
   }
 
-  .main-hero-sticky {
+  .main-hero-sticky,
+  .transform-canvas {
     -webkit-mask-image: none;
     mask-image: none;
   }

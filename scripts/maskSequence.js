@@ -464,7 +464,7 @@ export class SpiderIntroController {
 
   handleResize() {
     const isMobile = window.innerWidth <= 768;
-    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.85 : 2);
     const w = window.innerWidth;
     const h = window.innerHeight;
     const nextW = Math.max(1, Math.floor(w * dpr));
