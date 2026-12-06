@@ -414,7 +414,8 @@ body.is-main-ready .spider-bg-canvas {
   height: 100vh;
   height: 100dvh;
   width: 100%;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   display: flex;
   align-items: stretch;
 }
@@ -444,7 +445,7 @@ body.is-main-ready .spider-bg-canvas {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 5.5rem 0 1.65rem;
+  padding: 5.5rem 0 clamp(2rem, 4.4vh, 2.8rem);
 }
 
 .main-hero-head {
@@ -541,7 +542,7 @@ body.is-main-ready .spider-bg-canvas {
 
 /* Straight non-italic HIRE ME button with bright crimson glow and pulse */
 .hero-hire-btn {
-  margin-top: 2.1rem;
+  margin-top: clamp(1.35rem, 3.2vh, 2.1rem);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -560,8 +561,8 @@ body.is-main-ready .spider-bg-canvas {
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   box-shadow:
-    0 0 26px rgba(255, 30, 56, 0.62),
-    0 10px 30px rgba(255, 30, 56, 0.45),
+    0 0 24px rgba(255, 30, 56, 0.65),
+    0 4px 20px rgba(255, 22, 42, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, 0.34);
   animation: hireScalePulse 2.4s ease-in-out infinite;
   transition: background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
@@ -573,8 +574,8 @@ body.is-main-ready .spider-bg-canvas {
   border-color: #ff8c9a;
   background: linear-gradient(135deg, #ff475e 0%, #ff1e38 60%, #cc0d24 100%);
   box-shadow:
-    0 0 40px rgba(255, 50, 76, 0.88),
-    0 14px 40px rgba(255, 30, 56, 0.66),
+    0 0 34px rgba(255, 50, 76, 0.88),
+    0 6px 26px rgba(255, 30, 56, 0.62),
     inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
@@ -582,15 +583,15 @@ body.is-main-ready .spider-bg-canvas {
   0%, 100% {
     transform: scale(1);
     box-shadow:
-      0 0 22px rgba(255, 30, 56, 0.56),
-      0 8px 26px rgba(255, 30, 56, 0.38),
+      0 0 20px rgba(255, 30, 56, 0.56),
+      0 4px 18px rgba(255, 22, 42, 0.36),
       inset 0 1px 0 rgba(255, 255, 255, 0.28);
   }
   50% {
     transform: scale(1.06);
     box-shadow:
-      0 0 36px rgba(255, 50, 76, 0.85),
-      0 14px 40px rgba(255, 30, 56, 0.62),
+      0 0 32px rgba(255, 50, 76, 0.84),
+      0 6px 24px rgba(255, 30, 56, 0.56),
       inset 0 1px 0 rgba(255, 255, 255, 0.42);
   }
 }
@@ -1351,7 +1352,7 @@ body.is-main-ready .spider-bg-canvas {
 
 @media (max-height: 780px) and (min-width: 769px) {
   .main-hero-inner {
-    padding: 4.3rem 0 1.1rem;
+    padding: 4.3rem 0 clamp(1.6rem, 3.4vh, 2.2rem);
   }
 
   .hero-name {
@@ -1509,7 +1510,7 @@ body.is-main-ready .spider-bg-canvas {
   }
 
   .main-hero-inner {
-    padding: calc(5.2rem + env(safe-area-inset-top, 0px)) 0 calc(1.15rem + env(safe-area-inset-bottom, 0px));
+    padding: calc(5.2rem + env(safe-area-inset-top, 0px)) 0 calc(2rem + env(safe-area-inset-bottom, 0px));
   }
 
   .main-hero-head {
@@ -1738,7 +1739,7 @@ body.is-main-ready .spider-bg-canvas {
   }
 
   .section-heading {
-    font-size: clamp(1.32rem, 6vw, 1.85rem);
+    font-size: clamp(1.18rem, 5.2vw, 1.75rem);
   }
 
   .hud-action-btn--crimson {
@@ -1754,6 +1755,21 @@ body.is-main-ready .spider-bg-canvas {
   .brands-skills-spider__img {
     width: 120px;
     padding: 20px;
+  }
+}
+
+@media (max-width: 360px) {
+  .top-hud__nav {
+    gap: 0.65rem;
+    padding: 0.25rem 0.65rem;
+  }
+
+  .top-hud__nav a {
+    font-size: 0.58rem;
+  }
+
+  .tools-deck {
+    grid-template-columns: 1fr;
   }
 }
 

@@ -1,9 +1,9 @@
 const TOTAL_FRAMES = 142;
 const PLAYBACK_FPS = 34;
 
-const DURATION_MASK_EXIT = 420;
-const DURATION_HAND_ENTER = 280;
-const DURATION_WEB_SHOOT = 460;
+const DURATION_MASK_EXIT = 460;
+const DURATION_HAND_ENTER = 340;
+const DURATION_WEB_SHOOT = 500;
 const DURATION_WEB_PULL = 860;
 
 function getSourceSize(src) {
@@ -255,11 +255,11 @@ function prepareHandAndWebAssets(img) {
   const hd = handData.data;
 
   const isCleanRedGlove = (p) => {
-    if (hd[p + 3] < 200) return false;
+    if (hd[p + 3] < 180) return false;
     const r = hd[p];
     const g = hd[p + 1];
     const b = hd[p + 2];
-    return r > 88 && r - Math.max(g, b) > 56 && g < 72 && b < 72;
+    return r > 58 && r - Math.max(g, b) > 36 && g < 86 && b < 86;
   };
 
   const isWebOrShadowHalo = (p) => {
@@ -331,7 +331,7 @@ function prepareHandAndWebAssets(img) {
   const repairBot = Math.min(h - 1, webBot + 4);
   const airCleanTop = Math.max(0, webTop - 12);
   const airCleanBot = Math.min(h - 1, webBot + 12);
-  const gapStartX = Math.floor(w * 0.445);
+  const gapStartX = Math.floor(w * 0.43);
   const creaseStartX = Math.floor(w * 0.25);
 
   for (let x = repairStartX; x < w; x++) {
@@ -382,9 +382,16 @@ function prepareHandAndWebAssets(img) {
       for (let y = airCleanTop; y <= airCleanBot; y++) {
         const p = (y * w + x) * 4;
         if (hd[p + 3] === 0 || isCleanRedGlove(p)) continue;
-        const maxC = Math.max(hd[p], hd[p + 1], hd[p + 2]);
-        if (maxC < 48 && hasAdjacentRedGlove(x, y)) continue;
-        hd[p + 3] = 0;
+        const r = hd[p];
+        const g = hd[p + 1];
+        const b = hd[p + 2];
+        const minC = Math.min(r, g, b);
+        const maxC = Math.max(r, g, b);
+        const satDiff = maxC - minC;
+        // Keep crisp crimson leather fingers; strip open-air silver/grey web strand cleanly past curled fingers
+        if (x >= gapStartX ? (satDiff < 45 && minC > 55) : (satDiff < 34 && minC > 105)) {
+          hd[p + 3] = 0;
+        }
       }
     }
   }
@@ -614,14 +621,14 @@ export class SpiderIntroController {
       if (started || this.phase === 'done' || !this.handLoaded) return;
 
       const allReady = this.decodedFrames >= this.totalSeqFrames;
-      const minInitial = this.useMobileFrames ? 20 : 28;
+      const minInitial = this.useMobileFrames ? 32 : 30;
       let bufferEnough = false;
       if (this.decodedFrames >= minInitial) {
         const elapsedSec = Math.max(0.12, (performance.now() - this.preloadStartMs) / 1000);
         const rate = this.decodedFrames / elapsedSec;
         const estRemainingDl = (this.totalSeqFrames - this.decodedFrames) / Math.max(1, rate);
         const totalPlaySec = this.totalSeqFrames / this.fps;
-        bufferEnough = estRemainingDl < totalPlaySec * 0.88 || this.decodedFrames >= 75;
+        bufferEnough = estRemainingDl < totalPlaySec * 0.72 || this.decodedFrames >= 88;
       }
 
       if (allReady || bufferEnough) {
@@ -636,7 +643,7 @@ export class SpiderIntroController {
         started = true;
         this.playFromStart();
       }
-    }, 2800);
+    }, 3600);
 
     // Load Hand PNG FIRST so it is always ready before mask finishes
     const handImg = new Image();
@@ -815,11 +822,11 @@ export class SpiderIntroController {
       const cw = this.canvas.width;
       const ch = this.canvas.height;
 
-      // Crossfade black void to crimson backdrop while mask exits cleanly left (zero overlap with hand)
+      // Crossfade black void to crimson backdrop while mask glides smoothly off cleanly to 0 alpha
       this.ctx.fillStyle = '#000000';
       this.ctx.fillRect(0, 0, cw, ch);
-      this.clearWithBackdrop(easeOutCubic(Math.min(1, t * 1.35)), false);
-      this.drawMaskExitFeathered(-cw * 1.12 * eased, eased);
+      this.clearWithBackdrop(easeOutCubic(Math.min(1, t * 1.25)), false);
+      this.drawMaskExitFeathered(-cw * 0.72 * eased, eased);
 
       if (t >= 1) {
         this.phase = 'hand-enter';
@@ -831,12 +838,16 @@ export class SpiderIntroController {
 
     if (this.phase === 'hand-enter') {
       const t = Math.min(1, (now - this.phaseStart) / DURATION_HAND_ENTER);
-      const moveEase = easeOutCubic(Math.min(1, t / 0.78));
+      const moveEase = easeOutCubic(Math.min(1, t / 0.74));
+      const fadeAlpha = Math.min(1, t * 2.6);
 
       this.clearWithBackdrop(1);
       const geom = this.getHandGeometry();
-      const slideX = -geom.drawW * 0.88 * (1 - moveEase);
+      const slideX = -geom.drawW * 0.84 * (1 - moveEase);
+      this.ctx.save();
+      this.ctx.globalAlpha = fadeAlpha;
       this.drawHand(geom, slideX);
+      this.ctx.restore();
 
       if (t >= 1) {
         this.phase = 'web-shoot';
@@ -1018,7 +1029,7 @@ export class SpiderIntroController {
 
     let drawH = ch * 0.78;
     let drawW = aspect * drawH;
-    const maxDrawW = cw * 0.74;
+    const maxDrawW = cw < ch ? cw * 0.72 : cw * 0.74;
     if (drawW > maxDrawW) {
       drawW = maxDrawW;
       drawH = drawW / aspect;
