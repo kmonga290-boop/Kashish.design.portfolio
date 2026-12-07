@@ -249,7 +249,8 @@ body.is-main-ready .top-hud {
 .skip-pill {
   position: fixed;
   right: 2rem;
-  bottom: 2rem;
+  top: 1.5rem;
+  bottom: auto;
   z-index: 100;
   font-family: var(--font-mono);
   font-size: 0.7rem;
@@ -1662,7 +1663,8 @@ body.is-main-ready .spider-bg-canvas {
 
   .skip-pill {
     right: 1rem;
-    bottom: calc(1.1rem + env(safe-area-inset-bottom, 0px));
+    top: calc(1rem + env(safe-area-inset-top, 0px));
+    bottom: auto;
   }
 }
 
