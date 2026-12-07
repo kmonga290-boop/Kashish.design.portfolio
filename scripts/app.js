@@ -1,7 +1,7 @@
-import { BRANDS_AZ, SKILLS_SOFTWARES, WORKFLOW_TOOLS } from './data.js?v=20261207d';
-import { SpiderIntroController } from './maskSequence.js?v=20261207d';
-import { ScrollTransformController } from './scrollTransform.js?v=20261207d';
-import { initSpiderAssetsAndHangers } from './spiderElements.js?v=20261207d';
+import { BRANDS_AZ, SKILLS_SOFTWARES, WORKFLOW_TOOLS } from './data.js?v=20261207f';
+import { SpiderIntroController } from './maskSequence.js?v=20261207f';
+import { ScrollTransformController } from './scrollTransform.js?v=20261207f';
+import { initSpiderAssetsAndHangers } from './spiderElements.js?v=20261207f';
 
 function renderBrandsAZ() {
   const list = document.getElementById('brandsList');

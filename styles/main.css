@@ -348,20 +348,18 @@ body.is-main-ready .scroll-hangers.is-visible {
   will-change: transform;
 }
 
-body.is-web-pulling .portfolio-wrapper {
+body.is-pull-edge-feathered .portfolio-wrapper {
   -webkit-mask-image: linear-gradient(
     90deg,
     transparent 0px,
-    rgba(0, 0, 0, 0.35) calc(var(--pull-feather, 108px) * 0.3),
-    rgba(0, 0, 0, 0.85) calc(var(--pull-feather, 108px) * 0.68),
-    #000 var(--pull-feather, 108px)
+    rgba(0, 0, 0, 0.5) calc(var(--pull-feather, 42px) * 0.42),
+    #000 var(--pull-feather, 42px)
   );
   mask-image: linear-gradient(
     90deg,
     transparent 0px,
-    rgba(0, 0, 0, 0.35) calc(var(--pull-feather, 108px) * 0.3),
-    rgba(0, 0, 0, 0.85) calc(var(--pull-feather, 108px) * 0.68),
-    #000 var(--pull-feather, 108px)
+    rgba(0, 0, 0, 0.5) calc(var(--pull-feather, 42px) * 0.42),
+    #000 var(--pull-feather, 42px)
   );
 }
 
@@ -1328,6 +1326,7 @@ body.is-main-ready .spider-bg-canvas {
 }
 
 .footer-tagline {
+  margin-top: 0.65rem;
   font-family: var(--font-mono);
   font-style: normal;
   font-weight: 600;
@@ -1338,9 +1337,12 @@ body.is-main-ready .spider-bg-canvas {
   text-shadow: 0 0 18px rgba(255, 30, 56, 0.35);
 }
 
-.footer-multiverse-btn {
-  margin-top: 0.65rem;
-  margin-bottom: 0.85rem;
+.hero-hire-btn.footer-multiverse-btn {
+  margin-top: 0.45rem;
+  margin-bottom: 0.75rem;
+  padding: 0.7rem 1.75rem;
+  font-size: 0.74rem;
+  letter-spacing: 0.16em;
   text-align: center;
   max-width: 100%;
 }
@@ -1595,6 +1597,14 @@ body.is-main-ready .spider-bg-canvas {
     font-size: 0.76rem;
   }
 
+  .hero-hire-btn.footer-multiverse-btn {
+    margin-top: 0.4rem;
+    margin-bottom: 0.7rem;
+    padding: 0.62rem 1.45rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+  }
+
   .scroll-hangers {
     display: none;
   }
@@ -1801,13 +1811,15 @@ body.is-main-ready .spider-bg-canvas {
   }
 
   .footer-tagline {
+    margin-top: 0.55rem;
     font-size: 0.72rem;
     letter-spacing: 0.16em;
   }
 
-  .footer-multiverse-btn {
-    padding: 0.74rem 1.35rem;
-    letter-spacing: 0.14em;
+  .hero-hire-btn.footer-multiverse-btn {
+    padding: 0.58rem 1.2rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
   }
 }
 
