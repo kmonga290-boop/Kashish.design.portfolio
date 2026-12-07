@@ -477,8 +477,7 @@ export class SpiderIntroController {
   }
 
   handleResize() {
-    const isMobile = window.innerWidth <= 768;
-    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.85 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const w = window.innerWidth;
     const h = window.innerHeight;
     const nextW = Math.max(1, Math.floor(w * dpr));
@@ -494,7 +493,7 @@ export class SpiderIntroController {
     this.canvas.height = nextH;
     this.edgeOverlapPx = Math.max(48, Math.round(88 * dpr));
     this.ctx.imageSmoothingEnabled = true;
-    this.ctx.imageSmoothingQuality = 'high';
+    this.ctx.imageSmoothingQuality = 'medium';
     this.buildBackdropCache();
     this.fullWebStrip = null;
     this.featheredMaskCache = null;
@@ -508,29 +507,90 @@ export class SpiderIntroController {
     if (this.mainEdgeBridgeCache) return this.mainEdgeBridgeCache;
     const cw = this.canvas.width;
     const ch = this.canvas.height;
-    const bridgeW = Math.max(120, Math.round(cw * 0.24));
+    const isDesktopLandscape = cw >= ch && window.innerWidth > 768;
+    const bridgeW = Math.max(130, Math.round(cw * (isDesktopLandscape ? 0.22 : 0.18)));
 
     const bridge = document.createElement('canvas');
     bridge.width = bridgeW;
     bridge.height = ch;
     const bctx = bridge.getContext('2d');
 
-    // Studio crimson luminance profile matching #transformCanvas + .hero-scrim left edge (zero dark vertical stripe)
-    const vertGrad = bctx.createLinearGradient(0, 0, 0, ch);
-    vertGrad.addColorStop(0, '#140205');
-    vertGrad.addColorStop(0.24, '#270205');
-    vertGrad.addColorStop(0.54, '#220205');
-    vertGrad.addColorStop(0.78, '#100204');
-    vertGrad.addColorStop(1, '#060204');
-    bctx.fillStyle = vertGrad;
-    bctx.fillRect(0, 0, bridgeW, ch);
+    let sampledFromMain = false;
+    if (isDesktopLandscape) {
+      const tc = document.getElementById('transformCanvas');
+      if (tc && tc.width > 8 && tc.height > 8) {
+        try {
+          const tctx = tc.getContext('2d', { alpha: false });
+          const probe = tctx.getImageData(2, Math.floor(tc.height * 0.4), 1, 1).data;
+          if (probe[0] > 18) {
+            // 1) Base .portfolio-wrapper backdrop (including lower radial glow) matching lower-left reveal
+            const wrapBg = bctx.createLinearGradient(0, 0, 0, ch);
+            wrapBg.addColorStop(0, '#120306');
+            wrapBg.addColorStop(0.55, '#190306');
+            wrapBg.addColorStop(0.84, '#180306');
+            wrapBg.addColorStop(0.94, '#160306');
+            wrapBg.addColorStop(1, '#120306');
+            bctx.fillStyle = wrapBg;
+            bctx.fillRect(0, 0, bridgeW, ch);
 
-    // Gently crossfade into introCanvas backdrop on left and stay solid underneath .portfolio-wrapper's feathered entry edge
+            // 2) Clean studio wall & desk column from desktop #transformCanvas (x=4, zero portrait/border AA), bottom-masked like .transform-canvas
+            const slice = document.createElement('canvas');
+            slice.width = bridgeW;
+            slice.height = ch;
+            const sctx = slice.getContext('2d');
+            sctx.drawImage(tc, 4, 0, 2, tc.height, 0, 0, bridgeW, ch);
+            sctx.globalCompositeOperation = 'destination-in';
+            const tcMask = sctx.createLinearGradient(0, 0, 0, ch);
+            tcMask.addColorStop(0, 'rgba(0, 0, 0, 1)');
+            tcMask.addColorStop(0.72, 'rgba(0, 0, 0, 1)');
+            tcMask.addColorStop(0.88, 'rgba(0, 0, 0, 0.45)');
+            tcMask.addColorStop(0.98, 'rgba(0, 0, 0, 0)');
+            tcMask.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            sctx.fillStyle = tcMask;
+            sctx.fillRect(0, 0, bridgeW, ch);
+
+            bctx.drawImage(slice, 0, 0);
+
+            // 3) Matching .hero-scrim vertical overlay so wall, top, and desk horizon match Main Frame 1:1
+            const scrim = bctx.createLinearGradient(0, 0, 0, ch);
+            scrim.addColorStop(0, 'rgba(14, 3, 5, 0.28)');
+            scrim.addColorStop(0.26, 'rgba(14, 3, 5, 0)');
+            scrim.addColorStop(0.64, 'rgba(16, 3, 6, 0)');
+            scrim.addColorStop(0.8, 'rgba(16, 3, 6, 0.34)');
+            scrim.addColorStop(0.91, 'rgba(16, 3, 6, 0.12)');
+            scrim.addColorStop(1, 'rgba(16, 3, 6, 0)');
+            bctx.fillStyle = scrim;
+            bctx.fillRect(0, 0, bridgeW, ch);
+
+            sampledFromMain = true;
+          }
+        } catch {
+          sampledFromMain = false;
+        }
+      }
+    }
+
+    if (!sampledFromMain) {
+      // Portrait-safe crimson curve calibrated directly to mobile #transformCanvas + .portfolio-wrapper glow (never samples left sleeve)
+      const vertGrad = bctx.createLinearGradient(0, 0, 0, ch);
+      vertGrad.addColorStop(0, '#1d0103');
+      vertGrad.addColorStop(0.12, '#210103');
+      vertGrad.addColorStop(0.35, '#2c0000');
+      vertGrad.addColorStop(0.56, '#230103');
+      vertGrad.addColorStop(0.74, '#170204');
+      vertGrad.addColorStop(0.9, '#190306');
+      vertGrad.addColorStop(1, '#160205');
+      bctx.fillStyle = vertGrad;
+      bctx.fillRect(0, 0, bridgeW, ch);
+    }
+
+    // Smooth horizontal blend strictly in the bridge zone between the two frames
     bctx.globalCompositeOperation = 'destination-in';
     const alphaRamp = bctx.createLinearGradient(0, 0, bridgeW, 0);
     alphaRamp.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    alphaRamp.addColorStop(0.42, 'rgba(0, 0, 0, 0.5)');
-    alphaRamp.addColorStop(0.72, 'rgba(0, 0, 0, 0.94)');
+    alphaRamp.addColorStop(0.28, 'rgba(0, 0, 0, 0.26)');
+    alphaRamp.addColorStop(0.62, 'rgba(0, 0, 0, 0.72)');
+    alphaRamp.addColorStop(0.88, 'rgba(0, 0, 0, 0.96)');
     alphaRamp.addColorStop(1, 'rgba(0, 0, 0, 1)');
     bctx.fillStyle = alphaRamp;
     bctx.fillRect(0, 0, bridgeW, ch);
@@ -724,14 +784,13 @@ export class SpiderIntroController {
 
     document.body.classList.add('is-intro-locked');
     document.body.classList.remove('is-main-ready');
-    document.body.classList.remove('is-web-pulling', 'is-pull-edge-feathered');
+    document.body.classList.remove('is-web-pulling');
 
     if (this.introStage) {
       this.introStage.classList.remove('is-finished');
     }
     if (this.portfolioWrapper) {
       this.portfolioWrapper.style.transform = 'translate3d(100vw, 0, 0)';
-      this.portfolioWrapper.style.removeProperty('--pull-feather');
     }
 
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -746,12 +805,11 @@ export class SpiderIntroController {
   finishSequence() {
     this.phase = 'done';
     document.body.classList.remove('is-intro-locked');
-    document.body.classList.remove('is-web-pulling', 'is-pull-edge-feathered');
+    document.body.classList.remove('is-web-pulling');
     document.body.classList.add('is-main-ready');
 
     if (this.portfolioWrapper) {
       this.portfolioWrapper.style.transform = '';
-      this.portfolioWrapper.style.removeProperty('--pull-feather');
     }
     if (this.introStage) {
       this.introStage.classList.add('is-finished');
@@ -828,7 +886,7 @@ export class SpiderIntroController {
       const moveEase = easeOutCubic(Math.min(1, t / 0.74));
       const fadeAlpha = Math.min(1, t * 2.6);
 
-      this.clearWithBackdrop(1);
+      this.clearWithBackdrop(1, false);
       const geom = this.getHandGeometry();
       const slideX = -geom.drawW * 0.84 * (1 - moveEase);
       this.ctx.save();
@@ -839,6 +897,7 @@ export class SpiderIntroController {
       if (t >= 1) {
         this.phase = 'web-shoot';
         this.phaseStart = now;
+        this.ensureMainEdgeBridge();
       }
       this.rafId = requestAnimationFrame(this.tick);
       return;
@@ -849,7 +908,7 @@ export class SpiderIntroController {
       const eased = easeOutCubic(t);
       const cw = this.canvas.width;
 
-      this.clearWithBackdrop(1);
+      this.clearWithBackdrop(1, false);
       const geom = this.getHandGeometry();
       const tipX = geom.nozzleX + (cw - geom.nozzleX) * eased;
 
@@ -859,7 +918,7 @@ export class SpiderIntroController {
       if (t >= 1) {
         this.phase = 'web-pull';
         this.phaseStart = now;
-        document.body.classList.add('is-web-pulling', 'is-pull-edge-feathered');
+        document.body.classList.add('is-web-pulling');
       }
       this.rafId = requestAnimationFrame(this.tick);
       return;
@@ -870,34 +929,27 @@ export class SpiderIntroController {
       const pullEase = easeInOutCubic(t);
       const cw = this.canvas.width;
       const ch = this.canvas.height;
-      const dpr = cw / Math.max(1, window.innerWidth);
+      const viewW = Math.max(1, window.innerWidth);
+      const dpr = cw / viewW;
 
-      const mainShiftVw = 100 * (1 - pullEase);
-      // Narrow 42px outer edge feather that clears completely to 0 BEFORE Main Frame nears the left side / corners
-      const featherCssPx = Math.round(42 * Math.max(0, 1 - Math.max(0, (t - 0.44) / 0.26)));
+      // Snap Main Frame to integer CSS px to eliminate subpixel GPU edge hairline at border
+      const mainShiftPx = Math.round(viewW * (1 - pullEase));
       if (this.portfolioWrapper) {
-        this.portfolioWrapper.style.transform = `translate3d(${mainShiftVw}vw, 0, 0)`;
-        if (featherCssPx > 0) {
-          this.portfolioWrapper.style.setProperty('--pull-feather', `${featherCssPx}px`);
-        } else {
-          document.body.classList.remove('is-pull-edge-feathered');
-          this.portfolioWrapper.style.removeProperty('--pull-feather');
-        }
+        this.portfolioWrapper.style.transform = `translate3d(${mainShiftPx}px, 0, 0)`;
       }
 
       const geom = this.getHandGeometry();
-      const mainLeftEdgeX = cw * (1 - pullEase);
+      const mainLeftEdgeX = Math.round(mainShiftPx * dpr);
       const maxAllowedHandX = mainLeftEdgeX - geom.drawW * 0.78;
       const naturalExitX = -geom.drawW * 1.15 * easeInOutCubic(Math.min(1, t * 1.08));
       const handOffset = Math.min(0, Math.min(maxAllowedHandX, naturalExitX));
 
-      this.ctx.clearRect(0, 0, cw, ch);
       this.clearWithBackdrop(1, false);
 
-      // Keep bridge strictly behind/up to the thin outer edge and end web right inside that seam (never overlapping Kashish or corners)
-      const featherCanvasPx = Math.round(featherCssPx * dpr);
-      const bridgeRightX = Math.min(cw, mainLeftEdgeX + featherCanvasPx);
-      const webEndX = Math.min(cw, mainLeftEdgeX + Math.min(Math.round(8 * dpr), Math.round(featherCanvasPx * 0.35)));
+      // Pure GPU-composited transform slide backed by matched bridge + top-drawn hand & web (zero sluggish CSS mask)
+      const overlapCanvasPx = Math.ceil(4 * dpr);
+      const bridgeRightX = Math.min(cw, mainLeftEdgeX + overlapCanvasPx);
+      const webEndX = Math.min(cw, mainLeftEdgeX + Math.ceil(2 * dpr));
       if (bridgeRightX > 2) {
         const bridge = this.ensureMainEdgeBridge();
         if (bridge) {

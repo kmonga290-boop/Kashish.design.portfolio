@@ -348,21 +348,6 @@ body.is-main-ready .scroll-hangers.is-visible {
   will-change: transform;
 }
 
-body.is-pull-edge-feathered .portfolio-wrapper {
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    transparent 0px,
-    rgba(0, 0, 0, 0.5) calc(var(--pull-feather, 42px) * 0.42),
-    #000 var(--pull-feather, 42px)
-  );
-  mask-image: linear-gradient(
-    90deg,
-    transparent 0px,
-    rgba(0, 0, 0, 0.5) calc(var(--pull-feather, 42px) * 0.42),
-    #000 var(--pull-feather, 42px)
-  );
-}
-
 body.is-main-ready .portfolio-wrapper {
   transform: none;
   will-change: auto;
@@ -413,8 +398,8 @@ body.is-main-ready .spider-bg-canvas {
   mix-blend-mode: screen;
 }
 
-.bg-mask--red { filter: blur(28px) saturate(1.15); opacity: 0.2; }
-.bg-mask--black { filter: blur(32px) grayscale(1) contrast(1.45) brightness(0.68); opacity: 0.22; }
+.bg-mask--red { filter: blur(14px) saturate(1.15); opacity: 0.2; transform: translate3d(0, 0, 0); }
+.bg-mask--black { filter: blur(16px) grayscale(1) contrast(1.45) brightness(0.68); opacity: 0.22; transform: translate3d(0, 0, 0); }
 .bg-mask--1 { top: 34%; right: -7%; transform: rotate(-10deg); }
 .bg-mask--2 { top: 62%; left: -9%; transform: rotate(12deg); }
 .bg-mask--3 { bottom: 4%; right: 4%; transform: rotate(7deg); }
@@ -963,8 +948,7 @@ body.is-main-ready .spider-bg-canvas {
 }
 
 .tools-section .tool-card-btn {
-  background: rgba(16, 7, 11, 0.1);
-  backdrop-filter: blur(2.5px);
+  background: rgba(16, 7, 11, 0.36);
 }
 
 .tools-section .tool-card-btn.is-active {
@@ -1001,8 +985,7 @@ body.is-main-ready .spider-bg-canvas {
   padding: 1rem 1.25rem;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(16, 7, 11, 0.1);
-  backdrop-filter: blur(2.5px);
+  background: rgba(16, 7, 11, 0.36);
   color: var(--text-secondary);
   font-family: var(--font-list);
   font-style: normal;
@@ -1137,8 +1120,7 @@ body.is-main-ready .spider-bg-canvas {
   padding: 1.3rem 1.1rem;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(16, 7, 11, 0.1);
-  backdrop-filter: blur(2.5px);
+  background: rgba(16, 7, 11, 0.36);
   color: var(--text-primary);
   text-align: left;
   cursor: pointer;
@@ -1340,9 +1322,10 @@ body.is-main-ready .spider-bg-canvas {
 .hero-hire-btn.footer-multiverse-btn {
   margin-top: 0.45rem;
   margin-bottom: 0.75rem;
-  padding: 0.7rem 1.75rem;
-  font-size: 0.74rem;
-  letter-spacing: 0.16em;
+  padding: 0.52rem 1.25rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  border-radius: 5px;
   text-align: center;
   max-width: 100%;
 }
@@ -1600,9 +1583,9 @@ body.is-main-ready .spider-bg-canvas {
   .hero-hire-btn.footer-multiverse-btn {
     margin-top: 0.4rem;
     margin-bottom: 0.7rem;
-    padding: 0.62rem 1.45rem;
-    font-size: 0.68rem;
-    letter-spacing: 0.14em;
+    padding: 0.46rem 1.05rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
   }
 
   .scroll-hangers {
@@ -1817,9 +1800,9 @@ body.is-main-ready .spider-bg-canvas {
   }
 
   .hero-hire-btn.footer-multiverse-btn {
-    padding: 0.58rem 1.2rem;
-    font-size: 0.65rem;
-    letter-spacing: 0.12em;
+    padding: 0.42rem 0.95rem;
+    font-size: 0.56rem;
+    letter-spacing: 0.1em;
   }
 }
 

@@ -207,7 +207,7 @@ export class ScrollTransformController {
   handleResize() {
     const parent = this.canvas?.parentElement;
     if (!parent) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const rect = parent.getBoundingClientRect();
     const nextW = Math.max(1, Math.floor(rect.width * dpr));
     const nextH = Math.max(1, Math.floor(rect.height * dpr));
@@ -304,7 +304,7 @@ export class ScrollTransformController {
     const isPortrait = cw < ch;
 
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = 'medium';
 
     if (isPortrait) {
       if (!this.portraitBackdrop || !this.portraitFeatherCache) {
@@ -318,7 +318,7 @@ export class ScrollTransformController {
       frameCtx.globalCompositeOperation = 'source-over';
       frameCtx.clearRect(0, 0, cw, dh);
       frameCtx.imageSmoothingEnabled = true;
-      frameCtx.imageSmoothingQuality = 'high';
+      frameCtx.imageSmoothingQuality = 'medium';
       frameCtx.drawImage(source, dx, 0, dw, dh);
       frameCtx.globalCompositeOperation = 'destination-in';
       frameCtx.drawImage(alphaMask, 0, 0);

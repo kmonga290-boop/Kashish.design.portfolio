@@ -132,8 +132,12 @@ function initInteractiveSpiderBgCanvas() {
   }, { passive: true });
 
   const tick = () => {
-    // Pause background ember painting on mobile while Hero covers full viewport so scroll frames stay locked at 60 FPS
-    if (window.innerWidth <= 1024 && window.scrollY < window.innerHeight * 0.38) {
+    // Skip painting while intro locks viewport, tab is hidden, or Hero covers top viewport
+    if (
+      document.hidden ||
+      document.body.classList.contains('is-intro-locked') ||
+      window.scrollY < window.innerHeight * 0.35
+    ) {
       requestAnimationFrame(tick);
       return;
     }
@@ -193,11 +197,6 @@ function initAboutHelloLoop() {
     }
   };
 
-  video.addEventListener('canplay', ensurePlay);
-  if (video.readyState >= 2) {
-    ensurePlay();
-  }
-
   if ('IntersectionObserver' in window && video.parentElement) {
     const obs = new IntersectionObserver(
       (entries) => {
@@ -211,6 +210,11 @@ function initAboutHelloLoop() {
       { rootMargin: '250px 0px' }
     );
     obs.observe(video.parentElement);
+  } else {
+    video.addEventListener('canplay', ensurePlay);
+    if (video.readyState >= 2) {
+      ensurePlay();
+    }
   }
 }
 
@@ -294,15 +298,17 @@ export function initSpiderAssetsAndHangers() {
   onScroll();
 
   const animate = () => {
-    const diff = targetY - currentY;
-    if (Math.abs(diff) > 0.0005) {
-      currentY += diff * 0.12;
-      const vh = window.innerHeight;
-      const rightLen = Math.round(44 + currentY * (vh * 0.56));
-      if (rightWeb) rightWeb.style.height = `${rightLen}px`;
+    if (window.innerWidth > 768 && !document.hidden) {
+      const diff = targetY - currentY;
+      if (Math.abs(diff) > 0.0005) {
+        currentY += diff * 0.12;
+        const vh = window.innerHeight;
+        const rightLen = Math.round(44 + currentY * (vh * 0.56));
+        if (rightWeb) rightWeb.style.height = `${rightLen}px`;
 
-      const vel = diff * 28;
-      if (rightHanger) rightHanger.style.transform = `translate3d(0, 0, 0) rotate(${(vel * 0.65).toFixed(2)}deg)`;
+        const vel = diff * 28;
+        if (rightHanger) rightHanger.style.transform = `translate3d(0, 0, 0) rotate(${(vel * 0.65).toFixed(2)}deg)`;
+      }
     }
     requestAnimationFrame(animate);
   };
