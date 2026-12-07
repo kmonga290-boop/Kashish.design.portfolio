@@ -270,8 +270,8 @@ function prepareHandAndWebAssets(img) {
     const minC = Math.min(r, g, b);
     const maxC = Math.max(r, g, b);
     const satDiff = maxC - minC;
-    const redLead = r - Math.max(g, b);
-    return (minC > 68 && satDiff < 58) || (redLead < 42 && maxC > 45);
+    // Match only actual silver/white web strands & neutral bright halo (preserve black suit seams & leather shadows)
+    return minC > 78 && satDiff < 46;
   };
 
   const hasAdjacentRedGlove = (cx, cy) => {
@@ -367,12 +367,19 @@ function prepareHandAndWebAssets(img) {
       const span = Math.max(1, cleanBelowY - cleanAboveY);
 
       for (let y = searchTop; y <= searchBot; y++) {
+        const p = (y * w + x) * 4;
+        const r = hd[p];
+        const g = hd[p + 1];
+        const b = hd[p + 2];
+        const minC = Math.min(r, g, b);
+        const satDiff = Math.max(r, g, b) - minC;
+        // Replace only white/silver web pixels & neutral fringe; keep crisp leather & black seam lines untouched
+        if (!(minC > 66 && satDiff < 48)) continue;
         const t = Math.min(1, Math.max(0, (y - cleanAboveY) / span));
         const shade =
           x >= creaseStartX
-            ? 1 - 0.22 * Math.exp(-Math.pow((t - 0.52) / 0.16, 2))
+            ? 1 - 0.14 * Math.exp(-Math.pow((t - 0.52) / 0.16, 2))
             : 1;
-        const p = (y * w + x) * 4;
         hd[p] = Math.round((topRGB[0] * (1 - t) + botRGB[0] * t) * shade);
         hd[p + 1] = Math.round((topRGB[1] * (1 - t) + botRGB[1] * t) * shade);
         hd[p + 2] = Math.round((topRGB[2] * (1 - t) + botRGB[2] * t) * shade);
@@ -501,53 +508,28 @@ export class SpiderIntroController {
     if (this.mainEdgeBridgeCache) return this.mainEdgeBridgeCache;
     const cw = this.canvas.width;
     const ch = this.canvas.height;
-    const bridgeW = Math.max(110, Math.round(cw * 0.26));
+    const bridgeW = Math.max(120, Math.round(cw * 0.24));
 
     const bridge = document.createElement('canvas');
     bridge.width = bridgeW;
     bridge.height = ch;
     const bctx = bridge.getContext('2d');
 
-    // Sample the clean sky/backdrop column of Main Frame's transformCanvas (avoiding portrait sleeve midY)
-    const tc = document.getElementById('transformCanvas');
-    let sampledFromMain = false;
-    if (tc && tc.width > 8 && tc.height > 8) {
-      try {
-        const tctx = tc.getContext('2d', { alpha: false });
-        const probeY = cw < ch ? Math.floor(tc.height * 0.14) : Math.floor(tc.height * 0.5);
-        const probe = tctx.getImageData(2, probeY, 1, 1).data;
-        if (probe[0] > 14) {
-          bctx.drawImage(tc, 1, 0, 2, tc.height, 0, 0, bridgeW, ch);
-          const vScrim = bctx.createLinearGradient(0, 0, 0, ch);
-          vScrim.addColorStop(0, 'rgba(14, 3, 5, 0.28)');
-          vScrim.addColorStop(0.26, 'rgba(14, 3, 5, 0)');
-          vScrim.addColorStop(0.66, 'rgba(16, 3, 6, 0)');
-          vScrim.addColorStop(1, 'rgba(16, 3, 6, 0.56)');
-          bctx.fillStyle = vScrim;
-          bctx.fillRect(0, 0, bridgeW, ch);
-          sampledFromMain = true;
-        }
-      } catch {
-        sampledFromMain = false;
-      }
-    }
+    // Pure studio crimson backdrop matching .portfolio-wrapper vertical luminance (no pixel-column stretching)
+    const vertGrad = bctx.createLinearGradient(0, 0, 0, ch);
+    vertGrad.addColorStop(0, '#1b0205');
+    vertGrad.addColorStop(0.32, '#240206');
+    vertGrad.addColorStop(0.68, '#170205');
+    vertGrad.addColorStop(1, '#090205');
+    bctx.fillStyle = vertGrad;
+    bctx.fillRect(0, 0, bridgeW, ch);
 
-    if (!sampledFromMain) {
-      const fallbackVert = bctx.createLinearGradient(0, 0, 0, ch);
-      fallbackVert.addColorStop(0, '#200103');
-      fallbackVert.addColorStop(0.35, '#2b0103');
-      fallbackVert.addColorStop(0.75, '#170205');
-      fallbackVert.addColorStop(1, '#0c0204');
-      bctx.fillStyle = fallbackVert;
-      bctx.fillRect(0, 0, bridgeW, ch);
-    }
-
-    // Blend cleanly up to Main Frame's left edge (zero overlap onto Main Frame)
+    // Gently crossfade into introCanvas backdrop on left and stay solid underneath .portfolio-wrapper's feathered entry edge
     bctx.globalCompositeOperation = 'destination-in';
     const alphaRamp = bctx.createLinearGradient(0, 0, bridgeW, 0);
     alphaRamp.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    alphaRamp.addColorStop(0.45, 'rgba(0, 0, 0, 0.45)');
-    alphaRamp.addColorStop(0.82, 'rgba(0, 0, 0, 0.9)');
+    alphaRamp.addColorStop(0.42, 'rgba(0, 0, 0, 0.5)');
+    alphaRamp.addColorStop(0.72, 'rgba(0, 0, 0, 0.94)');
     alphaRamp.addColorStop(1, 'rgba(0, 0, 0, 1)');
     bctx.fillStyle = alphaRamp;
     bctx.fillRect(0, 0, bridgeW, ch);
@@ -741,12 +723,14 @@ export class SpiderIntroController {
 
     document.body.classList.add('is-intro-locked');
     document.body.classList.remove('is-main-ready');
+    document.body.classList.remove('is-web-pulling');
 
     if (this.introStage) {
       this.introStage.classList.remove('is-finished');
     }
     if (this.portfolioWrapper) {
       this.portfolioWrapper.style.transform = 'translate3d(100vw, 0, 0)';
+      this.portfolioWrapper.style.removeProperty('--pull-feather');
     }
 
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -761,10 +745,12 @@ export class SpiderIntroController {
   finishSequence() {
     this.phase = 'done';
     document.body.classList.remove('is-intro-locked');
+    document.body.classList.remove('is-web-pulling');
     document.body.classList.add('is-main-ready');
 
     if (this.portfolioWrapper) {
       this.portfolioWrapper.style.transform = '';
+      this.portfolioWrapper.style.removeProperty('--pull-feather');
     }
     if (this.introStage) {
       this.introStage.classList.add('is-finished');
@@ -872,6 +858,7 @@ export class SpiderIntroController {
       if (t >= 1) {
         this.phase = 'web-pull';
         this.phaseStart = now;
+        document.body.classList.add('is-web-pulling');
       }
       this.rafId = requestAnimationFrame(this.tick);
       return;
@@ -882,10 +869,13 @@ export class SpiderIntroController {
       const pullEase = easeInOutCubic(t);
       const cw = this.canvas.width;
       const ch = this.canvas.height;
+      const dpr = cw / Math.max(1, window.innerWidth);
 
       const mainShiftVw = 100 * (1 - pullEase);
+      const featherCssPx = Math.round(108 * (1 - Math.max(0, (t - 0.85) / 0.15)));
       if (this.portfolioWrapper) {
         this.portfolioWrapper.style.transform = `translate3d(${mainShiftVw}vw, 0, 0)`;
+        this.portfolioWrapper.style.setProperty('--pull-feather', `${featherCssPx}px`);
       }
 
       const geom = this.getHandGeometry();
@@ -897,20 +887,22 @@ export class SpiderIntroController {
       this.ctx.clearRect(0, 0, cw, ch);
       this.clearWithBackdrop(1, false);
 
-      if (mainLeftEdgeX > 2) {
-        this.ctx.save();
-        this.ctx.beginPath();
-        this.ctx.rect(0, 0, mainLeftEdgeX, ch);
-        this.ctx.clip();
-
-        // Seamlessly match introCanvas left boundary to Main Frame without overlapping Main Frame
+      // Draw bridge and braided web smoothly into .portfolio-wrapper's feathered entry zone
+      const featherCanvasPx = Math.round(featherCssPx * dpr);
+      const webEndX = Math.min(cw, mainLeftEdgeX + Math.round(featherCanvasPx * 0.54));
+      if (webEndX > 2) {
         const bridge = this.ensureMainEdgeBridge();
         if (bridge) {
-          this.ctx.drawImage(bridge, mainLeftEdgeX - bridge.width, 0);
+          this.ctx.drawImage(bridge, mainLeftEdgeX + featherCanvasPx - bridge.width, 0);
         }
 
+        this.ctx.save();
+        this.ctx.beginPath();
+        this.ctx.rect(0, 0, webEndX, ch);
+        this.ctx.clip();
+
         this.drawHand(geom, handOffset);
-        this.drawPhotoWeb(geom, handOffset, mainLeftEdgeX);
+        this.drawPhotoWeb(geom, handOffset, webEndX);
 
         this.ctx.restore();
       }
