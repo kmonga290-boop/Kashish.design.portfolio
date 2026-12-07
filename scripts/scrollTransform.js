@@ -113,7 +113,7 @@ export class ScrollTransformController {
     img.onerror = () => {
       if (onDone) onDone();
     };
-    img.src = `${this.frameBase}/frame_${padFrame(idx + 1)}.webp`;
+    img.src = `${this.frameBase}/frame_${padFrame(idx + 1)}.webp?v=20261207j`;
   }
 
   startRestSequence() {

@@ -551,10 +551,9 @@ export class SpiderIntroController {
 
             bctx.drawImage(slice, 0, 0);
 
-            // 3) Matching .hero-scrim vertical overlay so wall, top, and desk horizon match Main Frame 1:1
+            // 3) Matching .hero-scrim vertical overlay cleanly (zero black top shadow)
             const scrim = bctx.createLinearGradient(0, 0, 0, ch);
-            scrim.addColorStop(0, 'rgba(14, 3, 5, 0.28)');
-            scrim.addColorStop(0.26, 'rgba(14, 3, 5, 0)');
+            scrim.addColorStop(0, 'rgba(14, 3, 5, 0)');
             scrim.addColorStop(0.64, 'rgba(16, 3, 6, 0)');
             scrim.addColorStop(0.8, 'rgba(16, 3, 6, 0.34)');
             scrim.addColorStop(0.91, 'rgba(16, 3, 6, 0.12)');
