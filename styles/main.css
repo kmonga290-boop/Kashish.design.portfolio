@@ -1310,7 +1310,7 @@ body.is-main-ready .spider-bg-canvas {
   padding-top: 1.5rem;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.72rem;
   justify-content: center;
   align-items: center;
   text-align: center;
@@ -1325,6 +1325,24 @@ body.is-main-ready .spider-bg-canvas {
   text-transform: uppercase;
   color: #ffffff;
   text-shadow: 0 0 24px rgba(255, 30, 56, 0.45);
+}
+
+.footer-tagline {
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-weight: 600;
+  font-size: clamp(0.78rem, 1.3vw, 1rem);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 0 18px rgba(255, 30, 56, 0.35);
+}
+
+.footer-multiverse-btn {
+  margin-top: 0.65rem;
+  margin-bottom: 0.85rem;
+  text-align: center;
+  max-width: 100%;
 }
 
 .footer-copy {
@@ -1780,6 +1798,16 @@ body.is-main-ready .spider-bg-canvas {
   .brands-skills-spider__img {
     width: 120px;
     padding: 20px;
+  }
+
+  .footer-tagline {
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+  }
+
+  .footer-multiverse-btn {
+    padding: 0.74rem 1.35rem;
+    letter-spacing: 0.14em;
   }
 }
 
